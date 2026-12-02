@@ -1,0 +1,4 @@
+FieldReportApp 0.9.6 BUILD80 static validation
+- Fixed test/app_logic_test.dart: replaced undefined pumpDiameterMm with existing diameterSpec (D400).
+- No application estimate/export logic changed from BUILD79.
+- MAKE_APK.bat saved as UTF-8 without BOM and CRLF.

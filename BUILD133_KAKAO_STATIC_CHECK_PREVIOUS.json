@@ -1,0 +1,28 @@
+{
+  "build": "BUILD133",
+  "type": "source-only",
+  "static_checks": {
+    "version_0_9_6_133": true,
+    "builder_correct_version": true,
+    "builder_checks_test_and_release": true,
+    "webview_kakao_sdk_direct": true,
+    "no_cloud_run_calls_in_map_flow": true,
+    "kakao_key_in_app_config": true,
+    "registered_domain": true,
+    "map_snapshot_android_channel": true,
+    "pixelcopy_used": true,
+    "mechanical_saved_to_photo": true,
+    "other_surveys_saved_to_photo": true,
+    "manual_gallery_backup": true,
+    "map_test_updated": true,
+    "no_rest_key_stored": true,
+    "no_key_in_distribution": true,
+    "builder_cmds_present": true
+  },
+  "static_checks_passed": 16,
+  "flutter_analyze": "NOT RUN (Flutter SDK unavailable)",
+  "flutter_test": "NOT RUN (Flutter SDK unavailable)",
+  "android_build": "NOT RUN (Android SDK unavailable)",
+  "physical_device_capture": "NOT TESTED",
+  "note": "Kakao JS SDK may require registered domain, free quota. PixelCopy may need per-device validation."
+}

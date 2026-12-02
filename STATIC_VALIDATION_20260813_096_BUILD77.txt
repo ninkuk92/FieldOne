@@ -1,0 +1,17 @@
+FieldReportApp 0.9.6 BUILD78 static validation
+DATE: 2026-08-13
+
+[OK] Gate survey material and repair material are separate SiteRecord fields.
+[OK] Gate UI provides SS/STS choices for survey material and repair material.
+[OK] JSON stores gateSurveyMaterial and gateRepairMaterial separately.
+[OK] BUILD76 legacy gateMaterial migrates to both survey/repair materials.
+[OK] HWPX grouped inspection rows include both survey and repair materials for gates.
+[OK] Gate report checklist includes survey material, repair material, repair scope, and selected components.
+[OK] Automatic estimate uses gateRepairMaterial through the legacy gateMaterial alias.
+[OK] Integrated-gate partial STS repair uses STS material basis regardless of survey material.
+[OK] Integrated-gate full replacement material combination follows repair material.
+[OK] BUILD76 stale quote-link test no longer assumes fixed H16; it locates the actual direct-cost row.
+[OK] Lightweight lexical bracket check passed for main.dart, hwpx_exporter.dart, app_logic_test.dart.
+
+NOTE: Flutter SDK is not installed in this Linux artifact environment, so flutter analyze/test/APK build were not executed here.
+Run MAKE_APK.bat on the Windows Flutter workstation; it will run analyze and tests before release APK build.

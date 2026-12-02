@@ -1,0 +1,47 @@
+{
+  "package": "FieldOne BUILD130 FINAL BUILD FIX",
+  "date": "2026-11-27",
+  "source": "FieldOne_BUILD129_Notebook_APK_Build.zip",
+  "log": "BUILD129_APK_BUILD_LOG.txt",
+  "fixes": {
+    "const_with_non_const": "removed two invalid const UnsupportedError constructors",
+    "version": "0.9.6+130",
+    "analyze": "--no-fatal-infos --no-fatal-warnings; errors still blocking",
+    "tests": "flutter test --no-pub mandatory",
+    "signature": "requires original keystore for FINAL; verifies with apksigner"
+  },
+  "limitations": [
+    "Flutter SDK not installed in generation container; cannot perform actual Flutter analysis/test/APK compilation here",
+    "Original signing credentials unavailable in package",
+    "Server auto-update not deployed"
+  ],
+  "fileCount": 234,
+  "offlineStaticAudit": "STATIC PASS",
+  "offlineStaticPasses": [
+    {
+      "label": "1/6 resources & HWPX package",
+      "outcome": "PASS"
+    },
+    {
+      "label": "2/6 Dart imports, modules & test inventory",
+      "outcome": "PASS"
+    },
+    {
+      "label": "3/6 survey navigation, bottom insets & building/pump coverage",
+      "outcome": "PASS"
+    },
+    {
+      "label": "4/6 per-survey maps, backup & non-destructive restores",
+      "outcome": "PASS"
+    },
+    {
+      "label": "5/6 2026 unit prices & legacy pump labor provenance",
+      "outcome": "PASS"
+    },
+    {
+      "label": "6/6 safe photo delete & strict Windows APK build gate",
+      "outcome": "PASS"
+    }
+  ],
+  "verifiedGeneratedZipIntegrity": "pending_repack"
+}

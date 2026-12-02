@@ -1,0 +1,102 @@
+PASS 기존 파일 SHA256 동일 lib/facility_logic.dart
+PASS 기존 파일 SHA256 동일 lib/facility_catalog.dart
+PASS 기존 파일 SHA256 동일 lib/hwpx_exporter.dart
+PASS 기존 파일 SHA256 동일 lib/price_catalog.dart
+PASS 기존 파일 SHA256 동일 lib/pump_repair_catalog.dart
+PASS 기존 파일 SHA256 동일 lib/photo_storage.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/panel_rules.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/work_pricing.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/work_ui.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/electrical_models.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/panel_models.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/panel_catalog.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/panel_pricing.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/electrical_integrated_excel.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/panel_excel_exporter.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/work_models.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/panel_ui.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/electrical_catalog.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/work_rules.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/electrical_ui.dart
+PASS 기존 파일 SHA256 동일 lib/electrical/electrical_rules.dart
+PASS 기존 파일 SHA256 동일 assets/hwpx/valve_pipe.hwpx
+PASS 기존 파일 SHA256 동일 assets/hwpx/steel.hwpx
+PASS 기존 파일 SHA256 동일 assets/hwpx/weir_gate.hwpx
+PASS 기존 파일 SHA256 동일 assets/hwpx/electric_weir.hwpx
+PASS 기존 파일 SHA256 동일 assets/hwpx/gate.hwpx
+PASS 기존 파일 SHA256 동일 assets/hwpx/pump.hwpx
+PASS 기존 파일 SHA256 동일 assets/hwpx/screen.hwpx
+PASS BUILD120 버전
+PASS 메인 메뉴 연결
+PASS 기존 건축 스키마 1 호환
+PASS building_cost_input.dart resourceName
+PASS building_cost_input.dart resourceUnit
+PASS building_cost_input.dart resourceConsumption
+PASS building_cost_input.dart resourceAllowancePercent
+PASS building_cost_input.dart resourceUnitPrice
+PASS building_cost.dart resourceConsumption
+PASS building_cost.dart resourceAllowancePercent
+PASS building_cost.dart resourceUnitPrice
+PASS building_cost.dart resourceQuantity
+PASS building_ui.dart resourceName
+PASS building_ui.dart resourceUnit
+PASS building_ui.dart resourceConsumption
+PASS building_ui.dart resourceAllowancePercent
+PASS building_ui.dart resourceUnitPrice
+PASS 건축 Excel 소비량열 자재명
+PASS 건축 Excel 소비량열 자재 소비계수
+PASS 건축 Excel 소비량열 자재할증
+PASS 건축 Excel 소비량열 자재 실소요량
+PASS 건축 Excel 소비량열 자재단위
+PASS 건축 Excel 소비량열 자재단가
+PASS 10시트 구조 변경 없음
+PASS 미확정 단가 공란
+PASS 검토/백업 모듈 있음 review_engine.dart
+PASS 검토/백업 모듈 있음 review_ui.dart
+PASS 검토/백업 모듈 있음 project_backup.dart
+PASS 통합검토 내용 calculateBuildingEstimate
+PASS 통합검토 내용 calculatePanelEstimate
+PASS 통합검토 내용 calculateWorkEstimate
+PASS 통합검토 내용 calculateElectricalQuantity
+PASS 통합검토 내용 exportReviewCsv
+PASS 통합검토 내용 CSV injection
+PASS 백업 방어 schemaVersion=1
+PASS 백업 방어 checksum(
+PASS 백업 방어 inspect(
+PASS 백업 방어 _validateRecord
+PASS 백업 방어 BuildingSurveyCollection.decode
+PASS 백업 방어 ElectricalPanelCollection.decode
+PASS 백업 방어 ElectricalWorkCollection.decode
+PASS 백업 방어 ElectricalDraft.decode
+PASS 검토 UI 연결 review_prerestore_v1_
+PASS 검토 UI 연결 내부 백업
+PASS 검토 UI 연결 검토목록 CSV
+PASS 검토 UI 연결 await prefs.remove
+PASS 검토 UI 연결 _reload()
+PASS 검토 UI 연결 _saveText(
+PASS Dart 괄호 구조 lib/building/building_catalog.dart
+PASS Dart 괄호 구조 lib/building/building_cost.dart
+PASS Dart 괄호 구조 lib/building/building_cost_input.dart
+PASS Dart 괄호 구조 lib/building/building_excel.dart
+PASS Dart 괄호 구조 lib/building/building_models.dart
+PASS Dart 괄호 구조 lib/building/building_price_match.dart
+PASS Dart 괄호 구조 lib/building/building_rules.dart
+PASS Dart 괄호 구조 lib/building/building_ui.dart
+PASS Dart 괄호 구조 lib/review/project_backup.dart
+PASS Dart 괄호 구조 lib/review/review_engine.dart
+PASS Dart 괄호 구조 lib/review/review_ui.dart
+PASS Dart 괄호 구조 lib/main.dart
+PASS Dart 괄호 구조 test/build120_material_basis_test.dart
+PASS Dart 괄호 구조 test/build120_review_backup_test.dart
+PASS 테스트 코드 추가 test/build120_material_basis_test.dart
+PASS 테스트 코드 추가 test/build120_review_backup_test.dart
+PASS HWPX 원본 ZIP 구조 electric_weir.hwpx
+PASS HWPX 원본 ZIP 구조 gate.hwpx
+PASS HWPX 원본 ZIP 구조 pump.hwpx
+PASS HWPX 원본 ZIP 구조 screen.hwpx
+PASS HWPX 원본 ZIP 구조 steel.hwpx
+PASS HWPX 원본 ZIP 구조 valve_pipe.hwpx
+PASS HWPX 원본 ZIP 구조 weir_gate.hwpx
+
+TOTAL 99/99
+주의: 괄호/파일의 정적 검사이며 Dart 컴파일, Flutter test, APK, 한컴/Excel 실기기 실행이 아님.

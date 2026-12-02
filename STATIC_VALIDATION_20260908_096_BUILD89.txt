@@ -1,0 +1,53 @@
+FieldReportApp v0.9.6 BUILD89 STATIC VALIDATION
+Date: 2026-09-08
+
+[VERSION]
+- pubspec: 0.9.6+89
+- estimate engine: 22
+- app title: BUILD89
+
+[BUILD89 RULES]
+1. Strainer
+   - Mechanical strainer body: quotation (PVC water strainer entries are not auto-substituted)
+   - Installation: 2026 mechanical equipment `밸브 및 콕류 설치` by diameter
+   - D100 regression: 기계-52 = 72,539 KRW/unit
+
+2. Seal-water / drain line
+   - Material: galvanized steel pipe `강관(아연도)` exact diameter
+   - D50 material regression: M053395 = 8,170 KRW/m
+   - Indoor/machine-room general pipe, high-work-platform not used:
+     MBA261100070 = 27,554 KRW/m
+   - Outdoor general pipe, high-work-platform not used:
+     MBA261100030 = 19,075 KRW/m
+
+3. Overhead travelling crane
+   - New installation only: `천정주행 기중기 설치 (ton당)`
+   - Regression: 양배-37 = 2,385,578 KRW/ton
+   - Replacement/demolition/other repairs: quotation/review
+   - Wire-rope material: exact D9/D12/D16/D20 design price
+   - D12 regression: M050601 = 1,431 KRW/m
+   - Wire-rope replacement labor: review/quotation because no identifiable repair item exists in bundled catalog
+
+4. Reducer
+   - Body material: quotation because no reducer material entry exists in bundled catalog
+   - Installation: dedicated `감속기 설치 (ton당)`; no motor-item substitution
+   - Regression: 양배-34 = 4,324,127 KRW/ton
+   - Repair: electrical/mechanical repair-basis review; quotation until repair schedule is supplied
+
+5. Rake / conveyor repair parts
+   - Parts material: quotation
+   - Labor: `기전보수검토`; no arbitrary generic installation item
+   - Can be connected to the user's mechanical/electrical repair estimating basis when supplied
+
+[PORTABLE ENVIRONMENT]
+- BUILD89 batch names and APK output names updated
+- export_portable.ps1 stage name updated to BUILD89
+- shared signing key is NOT included in this public/source ZIP
+- reuse the existing BUILD85+ private shared key on laptop/desktop
+
+[STATIC CHECKS]
+- Dart delimiter balance: OK (main.dart, app_logic_test.dart, facility_catalog.dart)
+- Real bundled catalog regression values: OK
+- Required BUILD89 source tokens: OK
+- No .jks or android/key.properties included: OK
+- Flutter/Dart executable unavailable in this container; flutter test / APK compilation not executed here.

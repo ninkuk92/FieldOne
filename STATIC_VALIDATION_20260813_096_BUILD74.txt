@@ -1,0 +1,17 @@
+FieldReportApp 0.9.6 BUILD74 - BUILD73 analyzer/compiler fix
+
+[PASS] version bumped to 0.9.6+74
+[PASS] 7 non_constant_map_value sites fixed by removing const from maps containing sectionStyle
+[PASS] summary row-height for loop wrapped in braces
+[PASS] unused _labelValue helper removed
+[PASS] visible app title updated to BUILD74
+[PASS] MAKE_APK output/log names updated to BUILD74
+[PASS] BUILD73 workbook layout changes retained
+[PASS] cover KRC mark retained
+[PASS] overview 8.12 A:G layout retained
+[PASS] summary 기계공사 A:I layout retained
+[PASS] direct-cost A:O / no remark column retained
+[PASS] accounting money format code retained
+
+Flutter/Dart SDK is not installed in this container, so flutter analyze/test/APK build could not be executed here.
+Run MAKE_APK.bat on the Windows Flutter PC. If it fails, send BUILD_LOG.txt.

@@ -1,0 +1,23 @@
+{
+  "origin": "BUILD120",
+  "branding": "Concept B reference only; app label changed",
+  "flutter_compile_test": "NOT RUN (Flutter SDK absent in container)",
+  "included_hwpx": 7,
+  "files_total": 168,
+  "original_hwpx_sha256": {
+    "electric_weir.hwpx": "5d4f2b2a35b98f727d68b7ea425ec669e4871a5477d9ab0575f13037bc9254f0",
+    "gate.hwpx": "5ae3689066dcc5336ecce64a07a16f7bb2b07ee02b8622c09f807cf0ff7fb598",
+    "pump.hwpx": "29655bba85792b2b466d1dda50019c8526b960cfe92d858b2ba3438552f10714",
+    "screen.hwpx": "93c30ba478bc8ba562363a777a4a0e59cfac9117bf129505578762c97befc530",
+    "steel.hwpx": "9ddba25668eef7beddd03f07c940a7ab23a3934a9b2074c5e160b811a0456eec",
+    "valve_pipe.hwpx": "b52d956666cddf629ede742173e5b633cd49b38e0b2d901d8dbf67a56da4493c",
+    "weir_gate.hwpx": "68d43faa974bc182a2398ac928772fb35b3e47ad7c890e69b11c8dfae974e574"
+  },
+  "android_applicationId_unchanged": "com.example.field_report_mvp",
+  "required_pc_script": "01_FIELDONE_VERIFY_ON_NOTEBOOK.bat",
+  "sensitive_signing_key_included": false,
+  "signing_policy": "DEBUG safe side-by-side separate applicationIdSuffix .notebooktest; RELEASE original signing required",
+  "new_safe_test_app_id": "com.example.field_report_mvp.notebooktest",
+  "original_app_id_unchanged": "com.example.field_report_mvp",
+  "debug_key_required_from_previous_pc": false
+}

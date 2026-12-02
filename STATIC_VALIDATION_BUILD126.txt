@@ -1,0 +1,26 @@
+FieldOne BUILD126 static package inspection
+
+PASS pubspec version BUILD126
+PASS pubspec static assets present
+PASS All 7 HWPX source templates valid
+PASS 2026 price JSON parses
+PASS Windows one-click script calls BUILD126
+PASS Safe separate Android debug package
+PASS No private original signing files in source
+PASS BUILD125 functions preserved
+PASS Project accessible map entry
+PASS Site editor map entry and old report field maintained
+PASS Address edit keeps manual maps
+PASS Manual maps eligible for report slot 1
+PASS Server health and manual fallback available
+PASS Map page bottom safe area
+PASS New tests included
+PASS Local Dart imports resolve
+
+Dart source/test files: 56
+Dart bracket/string structural scan: PASS 56/56 in current environment (separate scanner run).
+Flutter SDK/Android SDK unavailable in this environment: flutter analyze/test/build NOT RUN.
+Kakao map server health unavailable from network-restricted environment: NOT VERIFIED.
+Windows PC or Android device execution: NOT VERIFIED.
+No APK is bundled in this ZIP; only source and one-click build scripts.
+Original production signing key is NOT bundled. Debug package ID suffix isolates test builds.

@@ -1,0 +1,40 @@
+{
+  "package": "FieldOne BUILD131 APK BUILD REPAIRED",
+  "verified_on": "2026-11-27",
+  "source_archive": "FieldOne_BUILD130_FINAL_APK_BUILD_FIXED.zip",
+  "evidence": [
+    "BUILD130_TEST_BUILD_LOG.txt",
+    "BUILD130_TEST_RESULT.txt"
+  ],
+  "observed_windows_result": {
+    "flutter_doctor": "PASS",
+    "pub_get": "PASS",
+    "flutter_analyze_compile_errors": 0,
+    "analyzer_warnings_and_infos": 84,
+    "flutter_tests_passed": 189,
+    "flutter_tests_failed": 1,
+    "apk_compilation": "NOT REACHED"
+  },
+  "fix": "building_survey100_test.dart: change unique ID check from historical 14 to buildingKinds.length (20), preserve all catalog entries",
+  "catalog": {
+    "entries": 20,
+    "unique_ids": 20,
+    "units_validated": true
+  },
+  "new_version": "0.9.6+131",
+  "integrity_checks": {
+    "zip_crc": "to_verify",
+    "scripts_version_guard": "PASS",
+    "signature_checks_preserved": "PASS",
+    "manifest_disabled": "PASS"
+  },
+  "not_executed": [
+    "flutter analyze BUILD131",
+    "flutter test BUILD131",
+    "flutter build apk BUILD131",
+    "Android install/runtime test"
+  ],
+  "reason_not_executed": "Flutter and Android SDK unavailable in file-preparation container; PC test required",
+  "no_apk_in_archive": true,
+  "signing_key_included": false
+}

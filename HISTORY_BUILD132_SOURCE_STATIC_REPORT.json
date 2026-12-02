@@ -1,0 +1,26 @@
+{
+  "checks": {
+    "Flutter BUILD132 버전": true,
+    "노트북 APK 빌드 검증 스크립트": true,
+    "서명키 필요 조건 유지": true,
+    "저장문서 이메일 버튼": true,
+    "이메일 멀티첨부": true,
+    "HWPX 장기보존 저장 경로": true,
+    "밸브 교체범위 저장 복원": true,
+    "부분교체 자동 전체견적 억제": true,
+    "밸브 범위 3종 UI": true,
+    "지도 연결 도움말": true,
+    "표지 지역명": true,
+    "총괄표 요율 비고 수식": true,
+    "일위대가 제거 대상 열": true,
+    "물량산출표 소수점": true,
+    "기존 자료 유지": true,
+    "기존 Android 앱 package 보존": true,
+    "외부 사용 API 키 미삽입": true
+  },
+  "pass": 17,
+  "total": 17,
+  "runtime_tests": "NOT RUN (Flutter/Android SDK unavailable here)",
+  "real_device": "NOT RUN",
+  "map_cloud_reconnection": "NOT VERIFIED (cloud account required)"
+}

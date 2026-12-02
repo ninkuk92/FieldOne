@@ -1,0 +1,21 @@
+{
+  "project": "FieldOne",
+  "build": 134,
+  "base_build": 133,
+  "date": "2026-11-27",
+  "fix": "Replace obsolete Cloud Run address URI unit test with direct Kakao Maps SDK geocoding regression, add JS address escaping regression",
+  "checks": {
+    "zip_crc": "pending_after_pack",
+    "legacy_method_call_removed": true,
+    "map_sdk_test_present": true,
+    "map_capture_channel_present": true,
+    "version_code": 134
+  },
+  "not_executed": [
+    "flutter analyze",
+    "flutter test",
+    "flutter build apk",
+    "Android hardware test"
+  ],
+  "notes": "No signing certificate included; TEST APK uses separate Android applicationId; no automated installation."
+}

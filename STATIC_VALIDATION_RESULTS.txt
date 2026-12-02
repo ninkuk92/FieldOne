@@ -1,0 +1,7 @@
+1/6 resources & HWPX package: PASS (17 checks/records)
+2/6 Dart imports, modules & test inventory: PASS (57 checks/records)
+3/6 survey navigation, bottom insets & building/pump coverage: PASS (12 checks/records)
+4/6 per-survey maps, backup & non-destructive restores: PASS (7 checks/records)
+5/6 2026 unit prices & legacy pump labor provenance: PASS (10234 checks/records)
+6/6 safe photo delete & strict Windows APK build gate: PASS (7 checks/records)
+All static gates passed. Flutter build not verified.

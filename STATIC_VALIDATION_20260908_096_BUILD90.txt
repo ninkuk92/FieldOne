@@ -1,0 +1,28 @@
+FieldReportApp v0.9.6 BUILD90 STATIC VALIDATION
+Date: 2026-09-08
+
+[VERSION]
+- pubspec: 0.9.6+90
+- estimate engine: 23
+- app title: BUILD90
+
+[BUILD90 RULES]
+PASS | Reducer field input is kg/unit and stored internally as ton/unit
+PASS | Reducer install basis remains 2026 양배수장 일위대가 감속기 설치(ton당) = 4,324,127 won/ton
+PASS | 100kg reducer -> 0.1ton -> 432,412.7 won installation amount before rounding
+PASS | Seal/drain line material selector supports galvanized steel and STS
+PASS | STS D50 material exact match: M061105 = 27,280 won/m
+PASS | STS D50 indoor welded pipe basis: 기계-237 = 26,835 won/m
+PASS | STS D50 outdoor welded pipe basis: 기계-238 = 24,032 won/m
+PASS | Galvanized pipe BUILD89 matching retained
+PASS | Rake/conveyor repair selections retained; numeric repair labor remains review until a quantitative repair basis is available
+
+[STATIC]
+PASS | Dart (), [], {} balance heuristic
+PASS | No duplicate service pipe match function
+PASS | No private .jks or key.properties included
+PASS | Portable scripts updated to BUILD90
+
+[EXECUTION LIMIT]
+- Flutter/Dart SDK is not installed in this container, so flutter analyze/test/APK compilation was not executed here.
+- CHECK_ONLY.bat and MAKE_APK.bat execute actual Flutter checks on the notebook/desktop environment.

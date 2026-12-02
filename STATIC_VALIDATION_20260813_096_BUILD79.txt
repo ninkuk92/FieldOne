@@ -1,0 +1,22 @@
+FieldReportApp 0.9.6 BUILD79 static validation
+DATE: 2026-08-13
+
+STATUS: PASS (static/source validation; Flutter SDK not available in this container)
+
+- private fallback flag: PASS
+- misc steel material retained: PASS
+- unloading: PASS
+- stacked summary: PASS
+- no rotated summary: PASS
+- internal id suppressed: PASS
+- overview overflow cells: PASS
+- submersible exact preserved: PASS
+- build label: PASS
+- batch no bom: PASS
+- regression tests: PASS
+
+- Embedded catalog entries: 10234
+- Private material fallback entries: 124
+- Rack hoist private prices: 0.5Ton=680,000 / 0.8Ton=1,050,000 / 1Ton=1,700,000 / reservoir 0.8Ton=1,300,000
+- Freight unloading rate: 2,030 won/ton
+- Source bracket/basic structure checks performed separately.

@@ -1,0 +1,38 @@
+FieldReportApp 0.9.6 BUILD82 targeted static validation
+Date: 2026-08-13
+
+PASS | pubspec 0.9.6+82
+PASS | app BUILD82 label
+PASS | engine version 18
+PASS | STS kg-direct partial branch removed
+PASS | full-gate weight-ratio branch retained
+PASS | STS combination maps to STS,STS
+PASS | demolition base material captured
+PASS | demolition material rate applied
+PASS | demolition unit price includes material
+PASS | demolition basis includes material
+PASS | pump demolition 4-1-6 material remains zero
+PASS | STS leaf regression test uses M056326
+PASS | STS leaf regression rejects 32000
+PASS | demolition regression checks material
+PASS | catalog BUILD82 tag
+PASS | catalog contains M056301
+PASS | catalog contains M056302
+PASS | catalog contains M056321
+PASS | catalog contains M056322
+PASS | MAKE_APK.bat no UTF-8 BOM
+PASS | MAKE_APK.bat CRLF
+PASS | RUN_APP.bat no UTF-8 BOM
+PASS | RUN_APP.bat CRLF
+PASS | CHECK_BUILD_ENV.bat no UTF-8 BOM
+PASS | CHECK_BUILD_ENV.bat CRLF
+PASS | RUN_BUILD_KEEP_OPEN.bat no UTF-8 BOM
+PASS | RUN_BUILD_KEEP_OPEN.bat CRLF
+PASS | CHECK_ONLY.bat no UTF-8 BOM
+PASS | CHECK_ONLY.bat CRLF
+PASS | main.dart delimiters balanced
+PASS | app_logic_test.dart delimiters balanced
+PASS | 800 STS sample is not 32,000 | expected component material ~598,711원
+
+Result: 32/32 PASS
+Note: Flutter SDK is not installed in this environment; flutter analyze/test/APK build must run on the user PC.

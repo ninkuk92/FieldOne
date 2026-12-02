@@ -1,0 +1,20 @@
+FieldReportApp 0.9.6 BUILD81 STATIC VALIDATION
+DATE: 2026-08-13
+
+[PASS] app label BUILD81
+[PASS] pubspec build 81
+[PASS] batch no UTF-8 BOM
+[PASS] batch CRLF
+[PASS] final APK BUILD81
+[PASS] rack hoist canonical display
+[PASS] rack hoist canonical material display guard
+[PASS] misc steel material retained test
+[PASS] gate install material retained test
+[PASS] private rack price 0.8t present
+[PASS] catalog metadata BUILD81
+
+OVERALL: PASS
+SHA256 lib/main.dart: 4bd49965dac58765833808ced28d2b5437a9e056c06f1d806d6e629d71ae0f18
+SHA256 test/app_logic_test.dart: 41767dff01e3718e09cd5efb327faec956974796a0cfdc73b6235fd822fb3c77
+SHA256 MAKE_APK.bat: 3042ff5466c713d958f89b2722d5f66314c187ea94e905c2ebe9a86008e51ed8
+SHA256 assets/data/price_catalog_2026.json: a19cdef27993becec72e9800a78ed0bf974803ea99a5f090eeb345ca7ea7c030

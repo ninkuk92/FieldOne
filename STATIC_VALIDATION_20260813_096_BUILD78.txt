@@ -1,0 +1,7 @@
+FieldReportApp 0.9.6 BUILD78 static validation
+
+- Fixed nullable analyzer error in test/app_logic_test.dart around quote-row lookup.
+- Changed TextCellValue text check to null-safe `(value.value.text ?? '').contains(...)`.
+- Removed UTF-8 BOM from Windows batch files; MAKE_APK.bat now begins exactly with @echo off.
+- Preserved BUILD77 application logic: separate gate survey material (SS/STS) and repair material (SS/STS), with estimate based on repair material.
+- Updated build labels/output APK filename from BUILD77 to BUILD78.

@@ -1,0 +1,237 @@
+{
+  "version": "BUILD135",
+  "kind": "static source/package inspection only",
+  "flutter_analyze_executed": false,
+  "flutter_test_executed": false,
+  "apk_compiled": false,
+  "device_smoke_test": false,
+  "checks": [
+    {
+      "check": "source_directory",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "pubspec_yaml_parses",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "build135_version",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "windows_builder_version_alignment",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "windows_builder_checks_version",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "windows_builder_analyze_tests_and_apk",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "windows_builder_preflights_latest_tests",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "no_legacy_one_click_scripts",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "signing_key_never_bundled",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "android_application_id_unchanged",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "test_apk_package_isolated",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "permission_internet",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "manifest_parses",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "building_selection_keys",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "building_selection_reinitializes",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "building_legacy_values_preserved",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "cable_selector_both_types",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "cable_custom_spec_preserved",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "cable_changed_type_resets_spec",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "cable_cost_lines_retained",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "no_automatic_price_guesses",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_direct_kakao_sdk",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_without_cloudrun_dependency",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_key_domain_instructions",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_waits_for_tiles",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_retry",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_flexible_no_fixed_aspect",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_native_capture",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "map_gallery_fallback",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "build135_dart_tests_exist",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "regression_test_count",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "original_data_keys_preserved",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "report_exporter_sources_present",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "check": "building_kind_unique_20",
+      "pass": true,
+      "note": "20"
+    },
+    {
+      "check": "electrical_power_cable_specs",
+      "pass": true,
+      "note": "['CV 4C×6㎟', 'CV 4C×10㎟', 'CV 4C×16㎟', 'CV 4C×25㎟', 'CV 4C×35㎟', 'CV 4C×50㎟', 'CV 4C×70㎟', 'CV 4C×95㎟', 'CV 4C×120㎟', '직접입력']"
+    },
+    {
+      "check": "electrical_control_cable_specs",
+      "pass": true,
+      "note": "['CVV 2C×1.5㎟', 'CVV 4C×1.5㎟', 'CVV 6C×1.5㎟', 'CVV 10C×1.5㎟', 'CVV 20C×1.5㎟', '직접입력']"
+    },
+    {
+      "check": "balanced_lib/building/building_ui.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    },
+    {
+      "check": "balanced_lib/electrical/electrical_catalog.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    },
+    {
+      "check": "balanced_lib/electrical/work_ui.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    },
+    {
+      "check": "balanced_lib/electrical/panel_ui.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    },
+    {
+      "check": "balanced_lib/kakao_map_service.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    },
+    {
+      "check": "balanced_lib/kakao_satellite_map_page.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    },
+    {
+      "check": "balanced_test/build135_regression_test.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    },
+    {
+      "check": "balanced_test/build135_widget_regression_test.dart",
+      "pass": true,
+      "note": "state=code, stack=[]"
+    }
+  ],
+  "passed": 44,
+  "failed": 0,
+  "limitations": [
+    "No Flutter SDK or Android SDK in container; Flutter compile/tests require Windows notebook.",
+    "No Kakao JavaScript key or registered-domain live device test; map cannot be confirmed working.",
+    "No original signing key; production APK cannot be signed here."
+  ]
+}

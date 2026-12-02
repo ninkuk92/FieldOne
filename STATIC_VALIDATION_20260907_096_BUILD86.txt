@@ -1,0 +1,12 @@
+FieldReportApp 0.9.6 BUILD86 static validation
+
+PASS - pubspec version bumped to 0.9.6+86.
+PASS - visible app title/APK scripts bumped to BUILD86.
+PASS - estimate engine version bumped 18 -> 19.
+PASS - vacuum/packing-water auxiliary pumps no longer use main-pump flow-based installation unit prices.
+PASS - auxiliary-pump installation is restricted to 2026 pump-station general-pump kW unit-cost rows.
+PASS - target kW uses the smallest applicable "kW or less" installation bracket.
+PASS - vacuum/packing-water material auto-price requires exact motor kW; missing/unregistered kW stays quote/manual.
+PASS - existing older auxiliary-pump estimates are archived and recalculated once when opened.
+PASS - BUILD85 shared signing/portable development setup retained.
+NOTE - Flutter/Dart SDK is not installed in this execution environment, so flutter analyze/test/build could not be run here.

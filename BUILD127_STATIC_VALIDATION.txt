@@ -1,0 +1,74 @@
+BUILD127 source static checks
+Flutter analyze/test/build: NOT RUN (SDK unavailable)
+Map server/KaKao API: NOT VERIFIED
+
+PASS | Flutter pubspec version 127
+PASS | Windows launch script targets BUILD127
+PASS | Windows build script present
+PASS | TEST APK uses separate package ID
+PASS | all-discipline location selector
+PASS | no mechanical-only map dialog
+PASS | pump valve and vacuum independent fields
+PASS | site serialization stores pump fields
+PASS | report and excel pump status
+PASS | new map data versioned storage
+PASS | building and electrical map buttons
+PASS | safe bottom minimum 72dp project+site+electrical+building
+PASS | no obsolete user-facing BUILD96
+PASS | new map widget delimiter balance
+PASS | unchanged lexer delimiter count vs source: lib/main.dart
+PASS | unchanged lexer delimiter count vs source: lib/building/building_ui.dart
+PASS | unchanged lexer delimiter count vs source: lib/electrical/work_ui.dart
+PASS | balanced source lib/electrical/electrical_ui.dart
+PASS | balanced source lib/electrical/panel_ui.dart
+PASS | balanced source lib/review/review_ui.dart
+PASS | import exists lib/building/building_price_match.dart ../price_catalog.dart
+PASS | import exists lib/building/building_ui.dart ../survey_location_map.dart
+PASS | import exists lib/building/building_ui.dart ../price_catalog.dart
+PASS | import exists lib/building/building_excel.dart ../electrical/panel_excel_exporter.dart
+PASS | import exists lib/review/review_ui.dart ../building/building_models.dart
+PASS | import exists lib/review/review_ui.dart ../electrical/electrical_models.dart
+PASS | import exists lib/review/review_ui.dart ../electrical/panel_models.dart
+PASS | import exists lib/review/review_ui.dart ../electrical/work_models.dart
+PASS | import exists lib/review/review_engine.dart ../building/building_models.dart
+PASS | import exists lib/review/review_engine.dart ../building/building_cost.dart
+PASS | import exists lib/review/review_engine.dart ../electrical/panel_models.dart
+PASS | import exists lib/review/review_engine.dart ../electrical/panel_rules.dart
+PASS | import exists lib/review/review_engine.dart ../electrical/work_models.dart
+PASS | import exists lib/review/review_engine.dart ../electrical/work_rules.dart
+PASS | import exists lib/review/review_engine.dart ../electrical/electrical_models.dart
+PASS | import exists lib/review/review_engine.dart ../electrical/electrical_rules.dart
+PASS | import exists lib/review/project_backup.dart ../building/building_models.dart
+PASS | import exists lib/review/project_backup.dart ../electrical/electrical_models.dart
+PASS | import exists lib/review/project_backup.dart ../electrical/panel_models.dart
+PASS | import exists lib/review/project_backup.dart ../electrical/work_models.dart
+PASS | import exists lib/electrical/panel_ui.dart ../survey_location_map.dart
+PASS | import exists lib/electrical/panel_ui.dart ../price_catalog.dart
+PASS | import exists lib/electrical/electrical_ui.dart ../survey_location_map.dart
+PASS | import exists lib/electrical/panel_pricing.dart ../price_catalog.dart
+PASS | import exists lib/electrical/work_ui.dart ../survey_location_map.dart
+PASS | import exists lib/electrical/work_ui.dart ../price_catalog.dart
+PASS | import exists lib/electrical/work_pricing.dart ../price_catalog.dart
+PASS | pubspec asset assets/hwpx/pump.hwpx
+PASS | pubspec asset assets/hwpx/valve_pipe.hwpx
+PASS | pubspec asset assets/hwpx/gate.hwpx
+PASS | pubspec asset assets/hwpx/screen.hwpx
+PASS | pubspec asset assets/hwpx/weir_gate.hwpx
+PASS | pubspec asset assets/hwpx/electric_weir.hwpx
+PASS | pubspec asset assets/hwpx/steel.hwpx
+PASS | pubspec asset assets/images/photo_placeholder_1.jpg
+PASS | pubspec asset assets/images/photo_placeholder_2.jpg
+PASS | pubspec asset assets/images/photo_blank_2.jpg
+PASS | pubspec asset assets/data/price_catalog_2026.json
+PASS | pubspec asset assets/branding/krc_ci.png
+PASS | 2026 price JSON readable
+PASS | HWPX pump.hwpx
+PASS | HWPX screen.hwpx
+PASS | HWPX weir_gate.hwpx
+PASS | HWPX gate.hwpx
+PASS | HWPX electric_weir.hwpx
+PASS | HWPX steel.hwpx
+PASS | HWPX valve_pipe.hwpx
+PASS | no signing files
+
+Checks: 68/68 passed

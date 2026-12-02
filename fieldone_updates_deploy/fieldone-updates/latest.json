@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "versionCode": 131,
+  "versionName": "0.9.6+131",
+  "apkUrl": "https://fieldon-survey.vercel.app/fieldone-updates/FieldOne_131.apk",
+  "notes": "수정 내역을 입력하세요.",
+  "required": false
+}

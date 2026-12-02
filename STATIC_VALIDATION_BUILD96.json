@@ -1,0 +1,59 @@
+{
+  "result": "static_checks_pass",
+  "original_forms": [
+    {
+      "form": "pump",
+      "original_rows": 11,
+      "r02_rows": 6,
+      "r02_columns": 4,
+      "xml": "PASS"
+    },
+    {
+      "form": "valve_pipe",
+      "original_rows": 10,
+      "r02_rows": 6,
+      "r02_columns": 4,
+      "xml": "PASS"
+    },
+    {
+      "form": "gate",
+      "original_rows": 8,
+      "r02_rows": 6,
+      "r02_columns": 4,
+      "xml": "PASS"
+    },
+    {
+      "form": "screen",
+      "original_rows": 7,
+      "r02_rows": 6,
+      "r02_columns": 4,
+      "xml": "PASS"
+    },
+    {
+      "form": "weir_gate",
+      "original_rows": 8,
+      "r02_rows": 6,
+      "r02_columns": 4,
+      "xml": "PASS"
+    },
+    {
+      "form": "electric_weir",
+      "original_rows": 8,
+      "r02_rows": 6,
+      "r02_columns": 4,
+      "xml": "PASS"
+    },
+    {
+      "form": "steel",
+      "original_rows": 8,
+      "r02_rows": 6,
+      "r02_columns": 4,
+      "xml": "PASS"
+    }
+  ],
+  "limitations": [
+    "Flutter analyzer not executed",
+    "Flutter unit tests not executed",
+    "HWPX pagination in Hancom not executed"
+  ]
+}

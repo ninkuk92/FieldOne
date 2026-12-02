@@ -1,0 +1,10 @@
+FieldOne BUILD129 업데이트 기능 정적 검사 결과
+- 원본: Library 최신 BUILD128 source (2026-11-19)
+- 추가: 실행 시 버전 조회, 상단 수동 확인, APK 다운로드 페이지, Kotlin Android versionCode, official host constraint
+- 추가: 업데이트 JSON 템플릿(enabled=false), 배포용 HTML 페이지, Flutter 테스트 4건
+- 기존 6단계 정적검증: 6/6 PASS
+- 신규 소스 연결 검사: PASS
+- 미실행: Flutter analyze / flutter test / release APK build / Android 실기기 테스트
+- 미배포: Vercel 서버 최신정보 및 실제 APK
+- 미확인: 이전 운영버전과 서명키 일치 여부
+- 데이터 보호: 기존 데이터 저장/삭제 코드의 변경 없음; 기존 앱 삭제 금지

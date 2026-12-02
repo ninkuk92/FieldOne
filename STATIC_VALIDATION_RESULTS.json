@@ -1,0 +1,44 @@
+{
+  "scope": "offline static audit; Flutter compiler/Android runtime and map server inaccessible",
+  "total_passes": 6,
+  "passes": [
+    {
+      "pass": "1/6 resources & HWPX package",
+      "checks": 17,
+      "outcome": "PASS",
+      "new_errors": []
+    },
+    {
+      "pass": "2/6 Dart imports, modules & test inventory",
+      "checks": 57,
+      "outcome": "PASS",
+      "new_errors": []
+    },
+    {
+      "pass": "3/6 survey navigation, bottom insets & building/pump coverage",
+      "checks": 12,
+      "outcome": "PASS",
+      "new_errors": []
+    },
+    {
+      "pass": "4/6 per-survey maps, backup & non-destructive restores",
+      "checks": 7,
+      "outcome": "PASS",
+      "new_errors": []
+    },
+    {
+      "pass": "5/6 2026 unit prices & legacy pump labor provenance",
+      "checks": 10234,
+      "outcome": "PASS",
+      "new_errors": []
+    },
+    {
+      "pass": "6/6 safe photo delete & strict Windows APK build gate",
+      "checks": 7,
+      "outcome": "PASS",
+      "new_errors": []
+    }
+  ],
+  "errors": [],
+  "result": "STATIC PASS"
+}

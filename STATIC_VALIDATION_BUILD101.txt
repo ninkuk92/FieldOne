@@ -1,0 +1,35 @@
+PASS 필수파일 lib/building/building_cost.dart
+PASS 필수파일 lib/building/building_cost_input.dart
+PASS 필수파일 lib/building/building_excel.dart
+PASS 필수파일 lib/building/building_price_match.dart
+PASS 필수파일 test/building_cost101_test.dart
+PASS HWPX 7종·기계 복명서·전기 소스 보존 (23파일)
+PASS BUILD101 버전
+PASS 기존 JSON 스키마 1 유지
+PASS 단가 내역 저장/복원
+PASS 가격 UI·검색·Excel 저장 연결
+PASS 가격 검토 가능 6단계
+PASS 중복 단가·규격변경·출처 검사
+PASS Excel 시트 표지
+PASS Excel 시트 사업개요
+PASS Excel 시트 총괄표
+PASS Excel 시트 순공사비
+PASS Excel 시트 일위대가
+PASS Excel 시트 일위대가산출근거
+PASS Excel 시트 단가대비
+PASS Excel 시트 물량산출표
+PASS Excel 시트 운임
+PASS Excel 시트 견적서
+PASS 금액 미확정 공란
+PASS APP 내 생성 후 파일 검증
+PASS Dart 괄호 구조 building_catalog.dart
+PASS Dart 괄호 구조 building_cost.dart
+PASS Dart 괄호 구조 building_cost_input.dart
+PASS Dart 괄호 구조 building_excel.dart
+PASS Dart 괄호 구조 building_models.dart
+PASS Dart 괄호 구조 building_price_match.dart
+PASS Dart 괄호 구조 building_rules.dart
+PASS Dart 괄호 구조 building_ui.dart
+PASS 작성한 Dart 테스트 12종
+
+Flutter 실행·실기기·Hancom 출력 미검증

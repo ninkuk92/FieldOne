@@ -1,0 +1,45 @@
+BUILD100 source-level static checks only; NOT Flutter compile/test run.
+[PASS] 필수 신규 파일: lib/building/building_catalog.dart
+[PASS] 필수 신규 파일: lib/building/building_models.dart
+[PASS] 필수 신규 파일: lib/building/building_rules.dart
+[PASS] 필수 신규 파일: lib/building/building_ui.dart
+[PASS] 필수 신규 파일: test/building_survey100_test.dart
+[PASS] 필수 신규 파일: README_BUILD100_BUILDING_SURVEY.md
+[PASS] 원본 HWPX 유지: weir_gate.hwpx
+[PASS] 원본 HWPX 유지: electric_weir.hwpx
+[PASS] 원본 HWPX 유지: screen.hwpx
+[PASS] 원본 HWPX 유지: valve_pipe.hwpx
+[PASS] 원본 HWPX 유지: pump.hwpx
+[PASS] 원본 HWPX 유지: gate.hwpx
+[PASS] 원본 HWPX 유지: steel.hwpx
+[PASS] BUILD99 기존 로직 보존: lib/electrical/work_rules.dart
+[PASS] BUILD99 기존 로직 보존: lib/electrical/electrical_integrated_excel.dart
+[PASS] BUILD99 기존 로직 보존: lib/electrical/panel_rules.dart
+[PASS] BUILD99 기존 로직 보존: lib/hwpx_exporter.dart
+[PASS] main.dart 건축 모듈 import
+[PASS] 프로젝트 메뉴 연결
+[PASS] pubspec 버전 +100
+[PASS] 건축 기본 공종 14종
+[PASS] 프로젝트별 독립 저장키
+[PASS] 버전·사업정보 스키마 보호
+[PASS] 산출 로직 있음: x.lengthM!*x.widthM!-x.deductionM2
+[PASS] 산출 로직 있음: net*x.count
+[PASS] 산출 로직 있음: x.lengthM!*x.count
+[PASS] 산출 로직 있음: physical=x.directQuantity
+[PASS] 산출 로직 있음: removal=x.removalQuantity
+[PASS] 산출 로직 있음: physical=x.count.toDouble()
+[PASS] 검증 전 금액 자동계산 없음
+[PASS] 건축 입력 항목: 전체
+[PASS] 건축 입력 항목: 부분
+[PASS] 건축 입력 항목: 공제면적
+[PASS] 건축 입력 항목: 철거
+[PASS] 건축 입력 항목: 실측
+[PASS] 건축 입력 항목: 손상 유형
+[PASS] 건축 입력 항목: 손상 위치
+[PASS] 건축 단위테스트 소스 작성: 14개
+[PASS] 기본 괄호 구조 점검: building_rules.dart
+[PASS] 기본 괄호 구조 점검: building_ui.dart
+[PASS] 기본 괄호 구조 점검: building_catalog.dart
+[PASS] 기본 괄호 구조 점검: building_models.dart
+[PASS] 테스트코드 기본 괄호 점검
+RESULT: 43/43 passed

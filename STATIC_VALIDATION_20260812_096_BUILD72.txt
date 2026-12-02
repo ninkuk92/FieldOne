@@ -1,0 +1,8 @@
+FieldReportApp 0.9.6 BUILD72 launcher validation
+
+[PASS] pause on failure
+[PASS] pause on success
+[PASS] logged commands return original exit code
+[PASS] no PowerShell pipeline
+[PASS] BUILD_LOG always initialized before flutter check
+[PASS] keep-open launcher calls MAKE_APK

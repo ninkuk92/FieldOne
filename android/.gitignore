@@ -1,0 +1,12 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/gradlew
+/gradlew.bat
+/local.properties
+GeneratedPluginRegistrant.java
+
+# BUILD88 signing key is private. Keep it out of Git/public repositories.
+key.properties
+**/*.jks
+**/*.keystore

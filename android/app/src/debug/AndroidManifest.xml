@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+    <!-- Debug is a separate installable app. Override only its visible label. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:label="필드원"
+        tools:replace="android:label" />
+</manifest>

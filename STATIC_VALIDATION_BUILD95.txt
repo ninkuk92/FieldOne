@@ -1,0 +1,29 @@
+FIELD REPORT APP BUILD95 static validation
+PASS version
+PASS default_R01
+PASS json_roundtrip
+PASS UI_R03
+PASS R03_grouping
+PASS R01_legacy_grouping
+PASS R03_singleton_protection
+PASS R03_min_2
+PASS R01_approval
+PASS R01_firstpage_fix
+PASS test_4cases
+PASS existing_tests
+PASS batches_2
+PASS batches_6
+PASS batches_7
+PASS batches_8
+PASS batches_12
+PASS batches_13
+PASS batches_19
+PASS HWPX_template_weir_gate
+PASS HWPX_template_electric_weir
+PASS HWPX_template_screen
+PASS HWPX_template_valve_pipe
+PASS HWPX_template_pump
+PASS HWPX_template_gate
+PASS HWPX_template_steel
+
+Flutter SDK unavailable: flutter analyze/test/build apk NOT RUN. Hancom print layout NOT verified.

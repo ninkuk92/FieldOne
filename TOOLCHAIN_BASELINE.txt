@@ -1,0 +1,18 @@
+FieldReportApp BUILD90 portable-development baseline
+
+Recommended Flutter: 3.44.0
+Required Java language level: 17
+Gradle wrapper: 8.14.1
+Android Gradle Plugin: 8.11.1
+Kotlin plugin: 2.2.20
+Android applicationId: com.example.field_report_mvp (LOCKED)
+
+Why Flutter 3.44.0?
+- BUILD84 Android project was prepared against the Flutter 3.44 generation.
+- .fvmrc and .flutter-version are included so both PCs can select the same SDK.
+- If FVM is unavailable, the batch files still work with PATH Flutter but warn when the version differs.
+
+pubspec.lock
+- The first successful `flutter pub get` creates pubspec.lock if it is absent.
+- After it is created, KEEP IT with the source when moving the project between PCs.
+- Do not delete it during normal development.

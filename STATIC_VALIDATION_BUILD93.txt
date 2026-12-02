@@ -1,0 +1,9 @@
+electric_weir.hwpx: base 9 rows, underline style #10 verified
+gate.hwpx: base 9 rows, underline style #10 verified
+pump.hwpx: base 9 rows, underline style #10 verified
+screen.hwpx: base 9 rows, underline style #10 verified
+steel.hwpx: base 9 rows, underline style #10 verified
+valve_pipe.hwpx: base 9 rows, underline style #10 verified
+weir_gate.hwpx: base 9 rows, underline style #10 verified
+R01 example: cooperation row 8 directly after signature grid 6-7, original continuous underline #10
+Flutter build and HWP print render not executed.

@@ -1,0 +1,13 @@
+FieldReportApp 0.9.6 BUILD75 - integrated gate hoist partial-repair option restore
+DATE: 2026-08-13
+
+[PASS] Integrated gate partial repair options now include: 문비 / 문틀 / 권양기 / 렉크바 / 기타(직접입력)
+[PASS] Existing hoist BOQ path retained: material name 렉크형권양기, unit 대, rack-type/capacity specification
+[PASS] Existing gate weight calculator recognizes 권양기 and applies hoistKg
+[PASS] Regression test updated for exact option list
+[PASS] Regression assertion added: selecting 권양기 survives effectiveGateRepairComponents filtering and checklist output
+[PASS] Visible app title updated to BUILD75
+[PASS] pubspec build number updated to 75
+[PASS] MAKE_APK output/log names updated to BUILD75
+
+NOTE: Flutter/Dart SDK is not installed in this container, so flutter analyze/test/build could not be executed here.

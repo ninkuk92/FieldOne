@@ -1,0 +1,90 @@
+{
+  "build": 120,
+  "base_build": 101,
+  "version": "0.9.6+120",
+  "scope": "integrated review, building resource allowances, local extension-data backup, tests",
+  "intermediate_builds": "102-119 milestones are consolidated; no intermediate APKs built",
+  "flutter_analyze_executed": false,
+  "flutter_tests_executed": false,
+  "android_apk_built": false,
+  "static_validation": "99/99",
+  "hwpx_assets_preserved": 7,
+  "new_regression_tests_authored": 19,
+  "changes": [
+    {
+      "file": "PC_BUILD120_검증체크리스트.txt",
+      "change": "added",
+      "bytes": 1224
+    },
+    {
+      "file": "README_BUILD120_INTEGRATED_REVIEW.md",
+      "change": "added",
+      "bytes": 5604
+    },
+    {
+      "file": "STATIC_VALIDATION_BUILD120.txt",
+      "change": "added",
+      "bytes": 5136
+    },
+    {
+      "file": "VERIFY_BUILD120_ON_PC.bat",
+      "change": "added",
+      "bytes": 933
+    },
+    {
+      "file": "lib/building/building_cost.dart",
+      "change": "modified",
+      "bytes": 6665
+    },
+    {
+      "file": "lib/building/building_cost_input.dart",
+      "change": "modified",
+      "bytes": 2742
+    },
+    {
+      "file": "lib/building/building_excel.dart",
+      "change": "modified",
+      "bytes": 11455
+    },
+    {
+      "file": "lib/building/building_ui.dart",
+      "change": "modified",
+      "bytes": 30377
+    },
+    {
+      "file": "lib/main.dart",
+      "change": "modified",
+      "bytes": 510455
+    },
+    {
+      "file": "lib/review/project_backup.dart",
+      "change": "added",
+      "bytes": 3613
+    },
+    {
+      "file": "lib/review/review_engine.dart",
+      "change": "added",
+      "bytes": 5490
+    },
+    {
+      "file": "lib/review/review_ui.dart",
+      "change": "added",
+      "bytes": 10852
+    },
+    {
+      "file": "pubspec.yaml",
+      "change": "modified",
+      "bytes": 1047
+    },
+    {
+      "file": "test/build120_material_basis_test.dart",
+      "change": "added",
+      "bytes": 4178
+    },
+    {
+      "file": "test/build120_review_backup_test.dart",
+      "change": "added",
+      "bytes": 3208
+    }
+  ]
+}

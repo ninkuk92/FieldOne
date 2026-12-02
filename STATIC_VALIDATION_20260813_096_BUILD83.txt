@@ -1,0 +1,11 @@
+FieldReportApp 0.9.6 BUILD83 targeted static validation
+
+PASS | app BUILD83 label
+PASS | exact gate component keeps GATE_ marker
+PASS | interpolated gate component keeps GATE_ marker
+PASS | material display preserves GATE_ rows
+PASS | STS leaf ratio test still checks M056326
+PASS | STS leaf ratio test finds 문비 row
+PASS | MAKE_APK BUILD83
+PASS | MAKE_APK no UTF-8 BOM
+PASS | MAKE_APK CRLF

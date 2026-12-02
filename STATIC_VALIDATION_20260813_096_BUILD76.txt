@@ -1,0 +1,21 @@
+FieldReportApp 0.9.6 BUILD76 static validation
+DATE: 2026-08-13
+
+Implemented requirements
+[OK] 사업개요 설명부: TextWrapping.Clip / borderless style
+[OK] 사업개요 공사내용: bordered section/header/detail styles retained
+[OK] 총괄표 A2/B2, A3/B3: no-wrap style
+[OK] 총괄표 순공사비/노무비/경비: vertical text direction (rotation 90)
+[OK] 순공사비: P column 비고 restored; detail values intentionally blank
+[OK] 순공사비 blank form rows: C:E (재료 또는 치수) merged
+[OK] 순공사비 total row fixed at 29 where possible; first detail block starts row 32
+[OK] 펌프 보수: 5 material quote rows always retained
+[OK] 견적서 manual quote unit price links to 순공사비 총액 and 재료비 columns
+[OK] 수중펌프 material: exact diameter AND exact kW required for automatic design-price match
+[OK] exact-match failure: material row retained as 견적대상; no deletion/interpolation
+[OK] BUILD75 integral gate hoist repair-scope fix retained
+[OK] lightweight delimiter scan: main.dart / price_catalog.dart / app_logic_test.dart balanced
+
+Environment limitation
+- Flutter SDK / Dart SDK are not installed in this container, so flutter analyze/test/APK build could not be executed here.
+- MAKE_APK.bat remains the Windows-side full analyzer/test/release-APK validation path.

@@ -1,0 +1,17 @@
+FieldReportApp 0.9.6 BUILD85 static validation
+Date: 2026-09-07
+
+PASS - pubspec version bumped to 0.9.6+85.
+PASS - visible app title and Android launcher label bumped to BUILD85.
+PASS - Android applicationId remains com.example.field_report_mvp.
+PASS - debug/run and release signing changed from per-PC debug signing to project-local fieldReportShared signing.
+PASS - signing initializer supports importing the original PC debug.keystore to preserve upgrade signature.
+PASS - signing initializer supports generating a new permanent project key when old signature preservation is not needed.
+PASS - .fvmrc and .flutter-version pin recommended Flutter 3.44.0 baseline.
+PASS - build/run/check scripts use project-local GRADLE_USER_HOME; JDK 17 is preferred when found; pubspec.lock is kept.
+PASS - portable export script packages the shared signing key + pubspec.lock while excluding generated caches.
+PASS - signing secrets remain Git-ignored to reduce accidental public commits.
+PASS - build script refuses release build until shared signing files exist.
+NOTE - Full Flutter analyze/test/APK compilation was not executed in this container because Flutter SDK is not installed here.
+PASS - signing initializer records SHA256 certificate fingerprint when keytool is available.
+PASS - Korean 00_처음_실행하세요.txt guide added for the migration order.

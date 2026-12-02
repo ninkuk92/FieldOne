@@ -1,0 +1,11 @@
+FieldReportApp 0.9.6 BUILD70 automatic-estimate layout validation
+
+[PASS] version 0.9.6+70
+[PASS] global Gulim OOXML patch
+[PASS] A4 cover/overview/summary one-page
+[PASS] direct blank-row padding
+[PASS] quantity centered + 2 decimals
+[PASS] pump missing material stays blank
+[PASS] non-pump missing material labels
+
+Requested output rules: 8.12 estimate workbook layout; Gulim; A4 landscape; cover/overview/summary one-page; bordered blank rows on short direct-cost pages; quantity centered with max 2 decimals; no forced pump material price; quote/not-applicable labels elsewhere.

@@ -1,0 +1,8 @@
+FieldReportApp 0.9.6 BUILD84 targeted static validation
+PASS | BUILD84 label
+PASS | no STS shovel direct 32k implementation
+PASS | private shovel source
+PASS | weight ratio
+PASS | test expected approx
+PASS | batch no BOM
+PASS | pubspec +84

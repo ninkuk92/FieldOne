@@ -1,0 +1,14 @@
+FieldReportApp 0.9.6 BUILD71 targeted validation
+
+[PASS] version 0.9.6+71
+[PASS] accounting format restored
+[PASS] quantity max 2 decimals retained
+[PASS] quantity centered retained
+[PASS] Gulim patch retained
+[PASS] pump blank-material rule retained
+[PASS] BUILD_LOG initialized
+[PASS] flutter test logged
+[PASS] release build logged
+[PASS] failure shows log path
+
+Note: Flutter SDK is not installed in this environment, so the Windows Flutter test/APK build must run on the user's PC.

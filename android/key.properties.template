@@ -1,0 +1,6 @@
+# BUILD88 shared signing configuration
+# The init script creates android/key.properties from this template.
+storePassword=android
+keyPassword=android
+keyAlias=androiddebugkey
+storeFile=fieldreport-shared.jks

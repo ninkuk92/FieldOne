@@ -1,0 +1,22 @@
+FieldReportApp 0.9.6 BUILD73 - 8.12 workbook layout revision
+
+[PASS] version 0.9.6+73
+[PASS] cover KRC mark restored
+[PASS] overview uses 8.12 A:G layout
+[PASS] overview reference widths/heights
+[PASS] summary label is 기계공사
+[PASS] summary uses reference A:I layout
+[PASS] summary reference merges retained
+[PASS] direct cost uses A:O without remark column
+[PASS] direct quantity/unit narrow
+[PASS] direct blank/item row height matches reference
+[PASS] pump name stripped in direct cost
+[PASS] pump spec compacted
+[PASS] accounting money format preserved
+[PASS] BUILD_LOG retained
+[PASS] keep-open launcher retained
+[PASS] tests updated for summary coordinates
+
+Key changes: cover mark restored; business overview rebuilt from 8.12 reference; summary rebuilt to A:I with 기계공사; direct-cost sheet narrowed to A:O with no remark column; pump wording/spec shortened; direct-cost row heights and widths aligned to reference; BUILD_LOG/keep-open launchers retained.
+
+Flutter/Dart SDK is not installed in this environment, so flutter test/APK build must run on the Windows PC.

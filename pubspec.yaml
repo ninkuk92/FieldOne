@@ -1,0 +1,44 @@
+name: field_report_mvp
+description: 오픈소스 현장조사 출장복명서 및 엑셀 내역서 앱
+publish_to: 'none'
+version: 0.9.6+135
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  excel: 4.0.6
+  file_saver: 0.4.0
+  shared_preferences: 2.5.5
+  intl: 0.20.3
+  archive: 3.6.1
+  xml: 6.6.1
+  image_picker: 1.2.3
+  path_provider: 2.1.6
+  path: 1.9.1
+  image: 4.3.0
+  webview_flutter: 4.13.0
+  webview_flutter_android: 4.13.0
+  open_filex: 4.7.0
+  share_plus: 11.1.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/hwpx/pump.hwpx
+    - assets/hwpx/valve_pipe.hwpx
+    - assets/hwpx/gate.hwpx
+    - assets/hwpx/screen.hwpx
+    - assets/hwpx/weir_gate.hwpx
+    - assets/hwpx/electric_weir.hwpx
+    - assets/hwpx/steel.hwpx
+    - assets/images/photo_placeholder_1.jpg
+    - assets/images/photo_placeholder_2.jpg
+    - assets/images/photo_blank_2.jpg
+    - assets/data/price_catalog_2026.json
+    - assets/branding/krc_ci.png

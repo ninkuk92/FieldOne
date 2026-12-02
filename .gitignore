@@ -1,0 +1,14 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+.gradle-user-home/
+.idea/
+.vscode/
+*.iml
+BUILD_LOG.txt
+BUILD_START_DIAG.txt
+
+# Keep pubspec.lock for identical dependency resolution across PCs.
+!pubspec.lock

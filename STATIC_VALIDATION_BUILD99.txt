@@ -1,0 +1,51 @@
+FieldReportApp v0.9.6 BUILD99 — 정적 검증
+PASS | new module work_models.dart
+PASS | new module work_rules.dart
+PASS | new module work_ui.dart
+PASS | new module work_pricing.dart
+PASS | new module electrical_integrated_excel.dart
+PASS | legacy identical lib/main.dart
+PASS | legacy identical lib/facility_logic.dart
+PASS | legacy identical lib/hwpx_exporter.dart
+PASS | legacy identical lib/electrical/panel_excel_exporter.dart
+PASS | legacy identical lib/electrical/panel_rules.dart
+PASS | legacy identical lib/electrical/panel_ui.dart
+PASS | legacy identical assets/data/price_catalog_2026.json
+PASS | HWPX unchanged weir_gate.hwpx
+PASS | HWPX integrity weir_gate.hwpx
+PASS | HWPX unchanged electric_weir.hwpx
+PASS | HWPX integrity electric_weir.hwpx
+PASS | HWPX unchanged screen.hwpx
+PASS | HWPX integrity screen.hwpx
+PASS | HWPX unchanged valve_pipe.hwpx
+PASS | HWPX integrity valve_pipe.hwpx
+PASS | HWPX unchanged pump.hwpx
+PASS | HWPX integrity pump.hwpx
+PASS | HWPX unchanged gate.hwpx
+PASS | HWPX integrity gate.hwpx
+PASS | HWPX unchanged steel.hwpx
+PASS | HWPX integrity steel.hwpx
+PASS | version updated
+PASS | work UI linked
+PASS | combined export UI linked
+PASS | cable material allowance
+PASS | removal separate
+PASS | termination measured
+PASS | duplicate labor blocked
+PASS | missing amount review
+PASS | work records included
+PASS | panels included
+PASS | unpriced formula guard
+PASS | Excel 10 sheet import
+PASS | no BUILD96 duplicate
+PASS | 9 test cases written
+PASS | project schema separated
+PASS | delimiters balanced work_models.dart
+PASS | delimiters balanced work_rules.dart
+PASS | delimiters balanced work_pricing.dart
+PASS | delimiters balanced work_ui.dart
+PASS | delimiters balanced electrical_integrated_excel.dart
+PASS | delimiters balanced electrical_ui.dart
+PASS | docs present
+SUMMARY: 48/48 PASS
+LIMITATION: Flutter/Dart SDK is unavailable; flutter analyze/test/build and desktop Excel opening have NOT run.
