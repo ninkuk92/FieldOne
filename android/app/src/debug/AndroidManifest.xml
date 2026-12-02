@@ -4,6 +4,6 @@
     <!-- Debug is a separate installable app. Override only its visible label. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="필드원"
+        android:label="필드원 135 검증"
         tools:replace="android:label" />
 </manifest>
