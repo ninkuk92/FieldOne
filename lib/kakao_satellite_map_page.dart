@@ -221,7 +221,7 @@ class _KakaoSatelliteMapPageState extends State<KakaoSatelliteMapPage> {
           ),
           IconButton(
             tooltip: '카카오 JavaScript 키 설정',
-            onPressed: () setState(() => _requiresKey = true),
+            onPressed: () => setState(() => _requiresKey = true),
             icon: const Icon(Icons.settings_outlined),
           ),
         ],
