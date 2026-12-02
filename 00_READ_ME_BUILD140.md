@@ -1,4 +1,11 @@
-# FieldOne BUILD135 — 노트북 APK 제작 및 수정 검증
+# FieldOne BUILD140 — GitHub CI 연동 통합본 (0.9.6+140)
+
+## BUILD140 통합 내역 (GitHub `0910dc3` + BUILD136~139 + 순공사비 재료·노무·경비 분리)
+- **GitHub Actions CI 유지**: `.github/workflows/flutter.yml`, `pubspec.lock`, `.flutter-version` (`3.44.8`) 그대로 유지하여 GitHub `main` 푸시 시 자동 분석·테스트·APK 빌드 가능
+- **건축·전기 `순공사비` 재료비·노무비·경비 분리**: 비용구분 한글 표기(`재료비`/`노무비`/`경비`) 및 `재료비(원)`·`노무비(원)`·`경비(원)` 분리 열 추가 (`총괄표` `SUMIF`와 1:1 연동)
+- **표지·사업개요·총괄표 표준 양식 통일**: 건축·전기 내역서도 기계내역서와 동일한 한국농어촌공사 표준 양식 적용 (`lib/krc_excel_standard.dart`)
+- **품/부대품 칩 선택 UI 확대**: 전기 시공공종 및 기계 현장조사·내역서에 건축 스타일 둥근 버튼(`폐기물처리`, `운반·하차`, `가설·양중` 포함) 적용
+- **안정성 수정**: 새 출장/다이얼로그 취소 시 `_dependents.isEmpty` 빨간 화면 오류 수정 및 카카오 위성지도 설정 콜백 오류 수정
 
 ## 수정 범위
 - 건축 공종 → 손상유형 → 보수공법을 바꿀 때 이전 선택값이 남아 빨간 오류 화면이 생길 수 있는 문제 예방 (각 선택창 고유 Key/초기값 재설정, 기존 저장값 보존)
@@ -7,14 +14,14 @@
 - 기존 HWPX, 전기/건축/기계 데이터 저장키, 복명서/내역서 출력 기능은 그대로 유지.
 
 ## Windows 실행 (압축 완전히 풀기)
-1. 이 ZIP 전체를 새 폴더에 풀고 `FieldOne_BUILD135` 폴더에 들어갑니다.
+1. 이 ZIP 전체를 새 폴더에 풀고 `FieldOne_BUILD140` 폴더에 들어갑니다.
 2. **`00_START_APK_BUILD.cmd`** 실행. Flutter 3.44.8 / Android SDK / JDK 사용.
 3. 스크립트는 버전/필수 파일 검증 → `flutter pub get` → `flutter analyze --no-fatal-infos --no-fatal-warnings` → 전체 `flutter test` → `flutter build apk --debug` 수행.
-4. 모든 단계 성공 시 `FieldOne_BUILD135_TEST.apk` 출력. 기존 앱과 패키지명이 달라 **별도 앱으로 설치**됩니다.
-5. 실패하면 같은 폴더의 `BUILD135_TEST_BUILD_LOG.txt`와 `BUILD135_TEST_RESULT.txt` 두 파일을 보내 주세요.
+4. 모든 단계 성공 시 `FieldOne_BUILD140_TEST.apk` 출력. 기존 앱과 패키지명이 달라 **별도 앱으로 설치**됩니다.
+5. 실패하면 같은 폴더의 `BUILD140_TEST_BUILD_LOG.txt`와 `BUILD140_TEST_RESULT.txt` 두 파일을 보내 주세요.
 
 ## 기존 앱 덮어쓰기 (절대 서명키 새로 만들지 말 것)
-원본 서명키 `android/fieldreport-shared.jks`, `android/key.properties` 가 있을 때만 `01_FINAL_UPDATE_APK_BUILD.cmd` 실행. 성공 시 `FieldOne_BUILD135_FINAL_SIGNED.apk` 생성. 기존 앱의 설치/데이터 유지 여부는 반드시 동일한 서명/패키지 ID에서 검증해야 합니다.
+원본 서명키 `android/fieldreport-shared.jks`, `android/key.properties` 가 있을 때만 `01_FINAL_UPDATE_APK_BUILD.cmd` 실행. 성공 시 `FieldOne_BUILD140_FINAL_SIGNED.apk` 생성. 기존 앱의 설치/데이터 유지 여부는 반드시 동일한 서명/패키지 ID에서 검증해야 합니다.
 
 ## 카카오 지도 초기 설정
 1. https://developers.kakao.com 접속 → 앱 선택 → **카카오맵 사용 설정 ON**

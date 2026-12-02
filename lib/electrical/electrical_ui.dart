@@ -1,3 +1,4 @@
+import '../krc_excel_standard.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,9 +12,10 @@ import 'work_ui.dart';
 /// electrical estimate. User entries are stored independently by project id.
 class ElectricalDraftPage extends StatefulWidget {
   const ElectricalDraftPage({super.key,required this.projectId,
-      required this.projectTitle});
+      required this.projectTitle,this.projectMeta});
   final String projectId;
   final String projectTitle;
+  final ExcelProjectMeta? projectMeta;
   @override
   State<ElectricalDraftPage> createState()=>_ElectricalDraftPageState();
 }
@@ -242,7 +244,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
         label:const Text('전동기·기동장치·케이블·전선관·트레이 시공내역')),
       const SizedBox(height:12),
       ElectricalIntegratedExportButton(projectId:widget.projectId,
-        projectTitle:widget.projectTitle),
+        projectTitle:widget.projectTitle,projectMeta:widget.projectMeta),
       const Text('기존 조사 초안은 내역서에 자동 중복 합산하지 않습니다. '
         '배전반+신규 시공공종만 별도 ID로 합산합니다.',
         style:TextStyle(fontSize:12)),

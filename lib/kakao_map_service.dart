@@ -46,8 +46,8 @@ class KakaoMapService {
     // Corrupt/legacy coordinates must never become NaN or Infinity in JS.
     final validLat = latitude != null && latitude.isFinite && latitude.abs() <= 90;
     final validLng = longitude != null && longitude.isFinite && longitude.abs() <= 180;
-    final safeLat = validLat && validLng ? latitude!.toStringAsFixed(7) : 'null';
-    final safeLng = validLat && validLng ? longitude!.toStringAsFixed(7) : 'null';
+    final safeLat = validLat && validLng ? latitude.toStringAsFixed(7) : 'null';
+    final safeLng = validLat && validLng ? longitude.toStringAsFixed(7) : 'null';
     final safeStyle = mapStyle == 'SKYVIEW' ? 'SKYVIEW' : 'HYBRID';
     final safeZoom = zoomLevel.clamp(1, 14).toInt();
     final key = Uri.encodeQueryComponent(javascriptKey.trim());

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'panel_catalog.dart';
+import '../krc_excel_standard.dart';
 import 'panel_models.dart';
 import 'panel_rules.dart';
 
@@ -89,7 +90,8 @@ class PanelExcelExporter {
   }
 
   static Uint8List build({required String projectTitle,
-    required String projectId, required List<ElectricalPanelRecord> panels}) {
+    required String projectId, required List<ElectricalPanelRecord> panels,
+    ExcelProjectMeta? meta}) {
     final wb = xls.Excel.createExcel();
     wb.rename('Sheet1', sheets.first);
     for (final name in sheets.skip(1)) { wb[name]; }
@@ -111,76 +113,71 @@ class PanelExcelExporter {
     final subtotal = results.values.fold<double>(0,
       (sum, e) => sum + e.verifiedSubtotal);
 
+    final effectiveMeta = meta ?? ExcelProjectMeta(projectId: projectId, projectTitle: projectTitle);
     final cover = wb['표지'];
-    cover.setColumnWidth(0, 26); cover.setColumnWidth(1, 53);
-    _cell(cover, 1, 0, '전기공사 배전반 구성품 내역서', title: true);
-    _cell(cover, 3, 0, '사업명'); _cell(cover, 3, 1, projectTitle);
-    _cell(cover, 4, 0, '프로젝트 식별자'); _cell(cover, 4, 1, projectId);
-    _cell(cover, 5, 0, '배전반 개수'); _cell(cover, 5, 1, panels.length);
-    _cell(cover, 6, 0, '검토 미완료 수'); _cell(cover, 6, 1, unresolved);
-    _cell(cover, 7, 0, '작성 구분'); _cell(cover, 7, 1, '검토용 (설계 확정본 아님)');
-    _cell(cover, 9, 0, '유의사항');
-    _cell(cover, 9, 1, '2026 단가자료는 사용자가 규격·출처를 선택한 행만 반영. '
-      '전기공사 품셈 계수, 제경비·VAT 등은 자동 확정하지 않음.');
+    KrcExcelStandard.buildCover(cover, effectiveMeta, fallbackTitleSuffix: '전기 배전반');
 
     final overview = wb['사업개요'];
-    _title(overview, '사업개요 · 설비별 교체 계획');
-    _header(overview, ['반 ID', '반 명칭', '분류', '교체 구분', '전압/용량', '위치', '검토필요'],
-        widths: [24, 26, 19, 18, 24, 30, 16]);
-    for (var i = 0; i < panels.length; i++) {
-      final panel = panels[i];
-      final values = [panel.id, panel.name,
-        panelTypeLabels[panel.panelType] ?? panel.panelType,
-        panel.action == 'full' ? '전체교체' : '부분교체',
-        panel.voltage, panel.location,
-        results[panel.id]!.unresolvedCount + results[panel.id]!.reviewNotes.length];
-      for (var j = 0; j < values.length; j++) { _cell(overview, i + 3, j, values[j]); }
-    }
+    final overviewItems = <ExcelOverviewItem>[
+      for (final panel in panels)
+        ExcelOverviewItem(
+          category: panelTypeLabels[panel.panelType] ?? panel.panelType,
+          facilityName: panel.name,
+          location: panel.location,
+          specification: panel.voltage,
+          quantity: 1,
+          repairContent: panel.action == 'full' ? '전체교체' : '부분교체',
+          note: '검토 ${results[panel.id]!.unresolvedCount + results[panel.id]!.reviewNotes.length}건',
+        ),
+    ];
+    KrcExcelStandard.buildOverview(overview, effectiveMeta, overviewItems);
 
     final detail = wb['순공사비'];
-    _title(detail, '순공사비 · 구성품별 잠정 직접공사비');
+    _title(detail, '순공사비 · 구성품별 잠정 직접공사비 (재료비·노무비·경비 분리)');
     _header(detail, ['반 ID', '반 명칭', '구분', '자재·작업명', '규격',
-        '단위', '상태', '수량', '단가(원)', '금액(원)', '근거', '행 ID'],
-      widths: [23, 24, 12, 31, 31, 10, 15, 13, 19, 21, 40, 25]);
+        '단위', '상태', '수량', '단가(원)', '금액(원)', '근거', '행 ID', '재료비(원)', '노무비(원)', '경비(원)'],
+      widths: [23, 24, 12, 31, 31, 10, 15, 13, 19, 21, 40, 25, 18, 18, 18]);
     for (var i = 0; i < list.length; i++) {
       final panel = list[i].panel;
       final row = list[i].row;
       final line = row.line;
-      final values = <Object?>[panel.id, panel.name, line.category,
+      final ok = row.status == '산출 가능';
+      final catKr = line.category == 'material' ? '재료비' : (line.category == 'labor' ? '노무비' : '경비');
+      final rate = ok ? (line.category == 'labor' && line.unitPrice == null ? line.laborCoefficient! * line.laborWage! : line.unitPrice) : null;
+      final vals = <Object?>[panel.id, panel.name, catKr,
         line.label, line.specification, line.unit, row.status,
-        line.included ? line.quantity : null, null, null,
-        '${line.source}${row.note.isEmpty ? '' : ' / ${row.note}'}', line.id];
-      if (row.status == '산출 가능') {
-        values[8] = line.category == 'labor' && line.unitPrice == null
-          ? line.laborCoefficient! * line.laborWage! : line.unitPrice;
-      }
-      for (var j = 0; j < values.length; j++) { _cell(detail, i + 3, j, values[j]); }
-      if (row.status == '산출 가능') {
+        line.included ? line.quantity : null, rate, null,
+        '${line.source}${row.note.isEmpty ? '' : ' / ${row.note}'}', line.id, null, null, null];
+      for (var j = 0; j < vals.length; j++) { _cell(detail, i + 3, j, vals[j]); }
+      if (ok) {
         final er = i + 4;
         _formula(detail, i + 3, 9, 'H$er*I$er');
+        _formula(detail, i + 3, 12, 'IF(C$er="재료비",J$er,0)');
+        _formula(detail, i + 3, 13, 'IF(C$er="노무비",J$er,0)');
+        _formula(detail, i + 3, 14, 'IF(C$er="경비",J$er,0)');
       }
     }
     final lastDetailRow = list.length + 3;
 
     final summary = wb['총괄표'];
-    _title(summary, '총괄표 · 확정 전 잠정 합계');
-    _header(summary, ['구분', '입력 근거 기준 부분합계(원)', '주의'],
-      widths: [25, 29, 55]);
-    for (var i = 0; i < 3; i++) {
-      final cat = ['material', 'labor', 'expense'][i];
-      _cell(summary, i+3, 0, ['재료비', '노무비', '경비'][i]);
-      // Sheet references include only rows with validated arithmetic.
-      _formula(summary, i+3, 1, list.isEmpty ? '0' :
-        "SUMIF('순공사비'!C4:C$lastDetailRow,\"$cat\",'순공사비'!J4:J$lastDetailRow)");
-    }
-    _cell(summary, 6, 0, '잠정 부분합계');
-    _formula(summary, 6, 1, 'SUM(B4:B6)');
-    _cell(summary, 7, 0, '검토 필요 건수'); _cell(summary, 7, 1, unresolved);
-    _cell(summary, 8, 0, '산출 엔진 검산액'); _cell(summary, 8, 1, subtotal);
-    _cell(summary, 9, 0, '제경비·부가가치세');
-    _cell(summary, 9, 2, '미반영 · 설계 조건·승인된 요율 확인 필요');
-    _cell(summary, 10, 0, '확정 총공사비');
-    _cell(summary, 10, 2, '미산출 · 검토 완료 전 확정 금액 표시 금지');
+    KrcExcelStandard.buildSummary(
+      summary,
+      projectTitle: effectiveMeta.projectTitle,
+      tradeColumnTitle: '전기공사',
+      directCostSheetName: '순공사비',
+      categoryColumn: 'C',
+      amountColumn: 'J',
+      firstDirectRow: 4,
+      lastDirectRow: lastDetailRow,
+      materialKey: '재료비',
+      laborKey: '노무비',
+      expenseKey: '경비',
+      hasDirectRows: list.isNotEmpty,
+      ensureB9NonNull: true,
+      footerWarning: unresolved > 0
+        ? '※ 배전반 검토 미완료 $unresolved건 (잠정 직접비 검산 ${subtotal.toStringAsFixed(0)}원).'
+        : '',
+    );
 
     final unitCost = wb['일위대가'];
     _title(unitCost, '일위대가 · 설치/조립/결선/철거 등');

@@ -17,6 +17,11 @@ const workUnits = <String, String>{
 const workActions = <String, String>{
   'new': '신설', 'replace': '교체', 'remove': '철거만',
 };
+const workExpenseStages = <String, ({String label, String unit})>{
+  'waste': (label: '폐기물처리', unit: '톤'),
+  'freight': (label: '운반·하차', unit: '식'),
+  'temporary': (label: '가설·양중', unit: '식'),
+};
 
 bool workSupportsAllowance(String kind) =>
   kind == 'power_cable' || kind == 'control_cable';
@@ -25,6 +30,7 @@ class WorkCostLine {
   const WorkCostLine({required this.id, required this.stage,
     required this.category, required this.label, required this.unit,
     this.unitPrice, this.laborCoefficient, this.laborWage,
+    this.manualQuantity,
     this.source = '', this.catalogId = '', this.catalogCode = '',
     this.catalogDate = '', this.note = ''});
   final String id;
@@ -36,6 +42,7 @@ class WorkCostLine {
   final double? unitPrice;
   final double? laborCoefficient;
   final double? laborWage;
+  final double? manualQuantity;
   final String source;
   final String catalogId;
   final String catalogCode;
@@ -43,17 +50,21 @@ class WorkCostLine {
   final String note;
 
   WorkCostLine withPricing({double? unitPrice, double? laborCoefficient,
-    double? laborWage, String? source, String? catalogId, String? catalogCode,
+    double? laborWage, double? manualQuantity, String? source, String? catalogId, String? catalogCode,
     String? catalogDate, String? note}) => WorkCostLine(
       id:id, stage:stage, category:category, label:label, unit:unit,
       unitPrice:unitPrice, laborCoefficient:laborCoefficient,
-      laborWage:laborWage, source:source??this.source,
+      laborWage:laborWage,
+      manualQuantity:manualQuantity??this.manualQuantity,
+      source:source??this.source,
       catalogId:catalogId??'', catalogCode:catalogCode??'',
       catalogDate:catalogDate??'', note:note??this.note);
   Map<String,dynamic> toJson() => {
     'id':id, 'stage':stage, 'category':category,'label':label,'unit':unit,
     'unitPrice':unitPrice,'laborCoefficient':laborCoefficient,
-    'laborWage':laborWage,'source':source,'catalogId':catalogId,
+    'laborWage':laborWage,
+    if(manualQuantity!=null)'manualQuantity':manualQuantity,
+    'source':source,'catalogId':catalogId,
     'catalogCode':catalogCode,'catalogDate':catalogDate,'note':note,
   };
   factory WorkCostLine.fromJson(Map<String,dynamic> v) => WorkCostLine(
@@ -63,6 +74,7 @@ class WorkCostLine {
     unitPrice:(v['unitPrice'] as num?)?.toDouble(),
     laborCoefficient:(v['laborCoefficient'] as num?)?.toDouble(),
     laborWage:(v['laborWage'] as num?)?.toDouble(),
+    manualQuantity:(v['manualQuantity'] as num?)?.toDouble(),
     source:v['source'] as String? ?? '',
     catalogId:v['catalogId'] as String? ?? '',
     catalogCode:v['catalogCode'] as String? ?? '',

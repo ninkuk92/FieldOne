@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
 
 import 'cover_template_logo_asset.dart';
+import 'krc_excel_standard.dart';
 import 'facility_catalog.dart';
 import 'facility_logic.dart';
 import 'facility_selection_fields.dart';
@@ -10094,7 +10095,9 @@ class _ProjectPageState extends State<ProjectPage> {
     );
     final title = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => _OwnedControllersScope(
+        controllers: [controller],
+        child: AlertDialog(
         title: const Text('공사 제목 입력'),
         content: TextField(
           controller: controller,
@@ -10116,8 +10119,8 @@ class _ProjectPageState extends State<ProjectPage> {
           ),
         ],
       ),
+      ),
     );
-    controller.dispose();
     return title;
   }
 
@@ -10554,7 +10557,7 @@ class _ProjectPageState extends State<ProjectPage> {
                 children: [
                   for (var equipmentIndex = 0;
                       equipmentIndex < group.length;
-                      equipmentIndex++)
+                      equipmentIndex++) ...[
                     ListTile(
                       contentPadding: const EdgeInsets.only(left: 28, right: 12),
                       leading: const Icon(Icons.build_outlined),
@@ -10599,6 +10602,60 @@ class _ProjectPageState extends State<ProjectPage> {
                         await widget.onChanged();
                       },
                     ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 0, 12, 8),
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 2,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () async {
+                              final site = group[equipmentIndex];
+                              await _pickCatalogItemIntoProject(
+                                context: context,
+                                project: p,
+                                locationNo: site.locationNo,
+                                siteId: site.id,
+                                initialQuery: site.effectiveEquipmentItem,
+                                onSaved: () async {
+                                  if (mounted) setState(() {});
+                                  await widget.onChanged();
+                                },
+                              );
+                            },
+                            child: Text(
+                              '${group[equipmentIndex].effectiveEquipmentItem} 품셈·단가 선택',
+                            ),
+                          ),
+                          for (final kind in const [
+                            (name: '폐기물처리', unit: '톤'),
+                            (name: '운반·하차', unit: '식'),
+                            (name: '가설·양중', unit: '식'),
+                          ])
+                            OutlinedButton(
+                              onPressed: () async {
+                                final site = group[equipmentIndex];
+                                await _editSupplementaryItemInProject(
+                                  context: context,
+                                  project: p,
+                                  locationNo: site.locationNo,
+                                  siteId: site.id,
+                                  itemName: kind.name,
+                                  defaultUnit: kind.unit,
+                                  onSaved: () async {
+                                    if (mounted) setState(() {});
+                                    await widget.onChanged();
+                                  },
+                                );
+                              },
+                              child: Text(
+                                '${kind.name} ${p.estimateItems.any((e) => e.locationNo == group[equipmentIndex].locationNo && e.name == kind.name) ? '수정' : '추가'}',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                     child: SizedBox(
@@ -10688,6 +10745,16 @@ class _ProjectPageState extends State<ProjectPage> {
                   context,
                   MaterialPageRoute<void>(builder: (_) => ElectricalDraftPage(
                     projectId: p.id, projectTitle: p.title,
+                    projectMeta: ExcelProjectMeta(
+                      projectId: p.id,
+                      projectTitle: p.title,
+                      coverTitle: p.estimateCoverTitle,
+                      area: p.area,
+                      purpose: p.purpose,
+                      reporter: p.reporter,
+                      branchName: p.branchName,
+                      tripDate: p.tripDate,
+                    ),
                   )),
                 ),
               ),
@@ -10701,6 +10768,16 @@ class _ProjectPageState extends State<ProjectPage> {
                   context,
                   MaterialPageRoute<void>(builder: (_) => BuildingSurveyPage(
                     projectId: p.id, projectTitle: p.title,
+                    projectMeta: ExcelProjectMeta(
+                      projectId: p.id,
+                      projectTitle: p.title,
+                      coverTitle: p.estimateCoverTitle,
+                      area: p.area,
+                      purpose: p.purpose,
+                      reporter: p.reporter,
+                      branchName: p.branchName,
+                      tripDate: p.tripDate,
+                    ),
                   )),
                 ),
               ),
@@ -11017,7 +11094,9 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
     );
     final result = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => _OwnedControllersScope(
+        controllers: [controller],
+        child: AlertDialog(
         title: const Text('공사 제목 수정'),
         content: TextField(
           controller: controller,
@@ -11036,8 +11115,8 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
           ),
         ],
       ),
+      ),
     );
-    controller.dispose();
     if (result == null || !mounted) return;
     setState(() {
       widget.project.estimateCoverTitle =
@@ -11135,7 +11214,24 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
 
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (_) => StatefulBuilder(
+      builder: (_) => _OwnedControllersScope(
+        controllers: [
+          location,
+          category,
+          name,
+          spec,
+          unit,
+          quantity,
+          unitPrice,
+          materialPrice,
+          laborPrice,
+          expensePrice,
+          priceCode,
+          priceSource,
+          priceDate,
+          remark,
+        ],
+        child: StatefulBuilder(
         builder: (context, _) => AlertDialog(
           title: Text(existing == null ? '내역 항목 추가' : '내역 항목 수정'),
           content: SizedBox(
@@ -11297,26 +11393,8 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
           ],
         ),
       ),
+      ),
     );
-
-    for (final controller in [
-      location,
-      category,
-      name,
-      spec,
-      unit,
-      quantity,
-      unitPrice,
-      materialPrice,
-      laborPrice,
-      expensePrice,
-      priceCode,
-      priceSource,
-      priceDate,
-      remark,
-    ]) {
-      controller.dispose();
-    }
     if (result == null || !mounted) return;
     final parsedQuantity = double.tryParse(result['quantity'] ?? '');
     final parsedUnitPrice = double.tryParse(result['unitPrice'] ?? '');
@@ -11539,6 +11617,55 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
                           ],
                         ),
                       ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 2,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () async {
+                              await _pickCatalogItemIntoProject(
+                                context: context,
+                                project: widget.project,
+                                locationNo: group.first.locationNo,
+                                siteId: group.first.siteId,
+                                initialQuery: '',
+                                onSaved: () async {
+                                  if (mounted) setState(() {});
+                                  await widget.onChanged();
+                                },
+                              );
+                            },
+                            child: const Text('2026 품셈·단가 추가'),
+                          ),
+                          for (final kind in const [
+                            (name: '폐기물처리', unit: '톤'),
+                            (name: '운반·하차', unit: '식'),
+                            (name: '가설·양중', unit: '식'),
+                          ])
+                            OutlinedButton(
+                              onPressed: () async {
+                                await _editSupplementaryItemInProject(
+                                  context: context,
+                                  project: widget.project,
+                                  locationNo: group.first.locationNo,
+                                  siteId: group.first.siteId,
+                                  itemName: kind.name,
+                                  defaultUnit: kind.unit,
+                                  onSaved: () async {
+                                    if (mounted) setState(() {});
+                                    await widget.onChanged();
+                                  },
+                                );
+                              },
+                              child: Text(
+                                '${kind.name} ${group.any((e) => e.name == kind.name) ? '수정' : '추가'}',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -11660,7 +11787,7 @@ class _ProjectInfoPageState extends State<ProjectInfoPage> {
         ),
         const Divider(height: 30),
         DropdownButtonFormField<String>(
-          value: const <String>['R01', 'R02', 'R03'].contains(reportTemplateId)
+          initialValue: const <String>['R01', 'R02', 'R03'].contains(reportTemplateId)
               ? reportTemplateId : 'R01',
           decoration: const InputDecoration(labelText: '출장복명서 출력 양식'),
           items: const [
@@ -14175,35 +14302,223 @@ Widget _field(
   ),
 );
 
+Future<void> _pickCatalogItemIntoProject({
+  required BuildContext context,
+  required Project project,
+  required String locationNo,
+  required String siteId,
+  required String initialQuery,
+  required Future<void> Function() onSaved,
+}) async {
+  final picked = await Navigator.push<PriceCatalogEntry>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => PriceCatalogPickerPage(initialQuery: initialQuery),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  project.estimateInitialized = true;
+  project.estimateEngineVersion = EstimateService.currentEngineVersion;
+  project.estimateItems.add(
+    EstimateItem(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      siteId: siteId,
+      locationNo: locationNo,
+      category: picked.domain.isEmpty ? '기계설비' : picked.domain,
+      name: picked.name,
+      spec: picked.spec,
+      unit: picked.unit,
+      quantity: 1,
+      unitPrice: picked.total > 0
+          ? picked.total
+          : (picked.material + picked.labor + picked.expense),
+      materialUnitPrice: picked.material,
+      laborUnitPrice: picked.labor,
+      expenseUnitPrice: picked.expense,
+      catalogId: picked.id,
+      priceCode: picked.code,
+      priceSource: picked.source,
+      priceDate: picked.date,
+      autoMatched: false,
+      matchReason: '사용자 직접 품셈·단가 선택',
+    ),
+  );
+  await onSaved();
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('${picked.name} 품을 내역에 추가했습니다.')),
+  );
+}
+
+Future<void> _editSupplementaryItemInProject({
+  required BuildContext context,
+  required Project project,
+  required String locationNo,
+  required String siteId,
+  required String itemName,
+  required String defaultUnit,
+  required Future<void> Function() onSaved,
+}) async {
+  final existing = project.estimateItems.cast<EstimateItem?>().firstWhere(
+    (e) => e?.locationNo == locationNo && e?.name == itemName,
+    orElse: () => null,
+  );
+  final qty = TextEditingController(
+    text: existing != null ? existing.quantity.toString() : '1',
+  );
+  final unit = TextEditingController(
+    text: existing?.unit.isNotEmpty == true ? existing!.unit : defaultUnit,
+  );
+  final price = TextEditingController(
+    text: existing != null ? existing.effectiveUnitPrice.toStringAsFixed(0) : '',
+  );
+  final source = TextEditingController(
+    text: existing?.priceSource ?? '',
+  );
+  final result = await showDialog<Map<String, String>>(
+    context: context,
+    builder: (ctx) => _OwnedControllersScope(
+      controllers: [qty, unit, price, source],
+      child: AlertDialog(
+        title: Text('$itemName ${existing == null ? '추가' : '수정'}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: qty,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: '수량'),
+              ),
+              TextField(
+                controller: unit,
+                decoration: const InputDecoration(labelText: '단위'),
+              ),
+              TextField(
+                controller: price,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: '단가 (원)'),
+              ),
+              TextField(
+                controller: source,
+                decoration: const InputDecoration(labelText: '적용 근거 / 출처'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, {
+              'qty': qty.text.trim(),
+              'unit': unit.text.trim(),
+              'price': price.text.trim(),
+              'source': source.text.trim(),
+            }),
+            child: const Text('저장'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (result == null || !context.mounted) return;
+  final parsedQty = double.tryParse(result['qty'] ?? '');
+  final parsedPrice = double.tryParse(result['price'] ?? '');
+  if (parsedQty == null || !parsedQty.isFinite || parsedQty <= 0) return;
+  final effectivePrice =
+      (parsedPrice != null && parsedPrice.isFinite && parsedPrice >= 0)
+          ? parsedPrice
+          : 0.0;
+  project.estimateInitialized = true;
+  project.estimateEngineVersion = EstimateService.currentEngineVersion;
+  if (existing != null) {
+    existing.quantity = parsedQty;
+    existing.unit = (result['unit'] ?? '').isEmpty ? defaultUnit : result['unit']!;
+    existing.unitPrice = effectivePrice;
+    existing.expenseUnitPrice = effectivePrice;
+    existing.materialUnitPrice = 0;
+    existing.laborUnitPrice = 0;
+    existing.priceSource = result['source'] ?? '';
+  } else {
+    project.estimateItems.add(
+      EstimateItem(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        siteId: siteId,
+        locationNo: locationNo,
+        category: '부대공종',
+        name: itemName,
+        spec: itemName,
+        unit: (result['unit'] ?? '').isEmpty ? defaultUnit : result['unit']!,
+        quantity: parsedQty,
+        unitPrice: effectivePrice,
+        expenseUnitPrice: effectivePrice,
+        priceSource: result['source'] ?? '',
+        matchReason: '사용자 직접 부대품 추가',
+      ),
+    );
+  }
+  await onSaved();
+}
+
+class _OwnedControllersScope extends StatefulWidget {
+  const _OwnedControllersScope({
+    required this.controllers,
+    required this.child,
+  });
+
+  final List<ChangeNotifier> controllers;
+  final Widget child;
+
+  @override
+  State<_OwnedControllersScope> createState() => _OwnedControllersScopeState();
+}
+
+class _OwnedControllersScopeState extends State<_OwnedControllersScope> {
+  @override
+  void dispose() {
+    for (final controller in widget.controllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 Future<String?> _textDialog(
   BuildContext context,
   String title,
   String label,
 ) async {
   final c = TextEditingController();
-  final result = await showDialog<String>(
+  return showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: c,
-        autofocus: true,
-        decoration: InputDecoration(labelText: label),
+    builder: (context) => _OwnedControllersScope(
+      controllers: [c],
+      child: AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          decoration: InputDecoration(labelText: label),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, c.text),
+            child: const Text('생성'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('취소'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, c.text),
-          child: const Text('생성'),
-        ),
-      ],
     ),
   );
-  c.dispose();
-  return result;
 }
 
 void _showReport(BuildContext context, Project p) {
