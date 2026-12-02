@@ -13,6 +13,9 @@ class ExcelProjectMeta {
     this.reporter = '',
     this.branchName = '',
     this.tripDate,
+    this.approvalRole1 = '담당', this.approvalRole2 = '부장',
+    this.approvalRole3 = '지사장', this.approvalRole2Delegated = true,
+    this.cooperatorEnabled = false, this.cooperatorName = '',
   });
 
   final String projectId;
@@ -23,6 +26,8 @@ class ExcelProjectMeta {
   final String reporter;
   final String branchName;
   final DateTime? tripDate;
+  final String approvalRole1,approvalRole2,approvalRole3,cooperatorName;
+  final bool approvalRole2Delegated,cooperatorEnabled;
 }
 
 class ExcelOverviewItem {
@@ -386,11 +391,10 @@ class KrcExcelStandard {
     _text(sheet, 'F13', '담   당', approvalTopLeft);
     _text(sheet, 'H13', '부  장', approvalTopLeft);
     _text(sheet, 'J13', '지사장', approvalTopLeft);
-    if (meta.reporter.trim().isNotEmpty) {
-      _text(sheet, 'F15', meta.reporter.trim(), approvalTopLeft);
-    }
     _text(sheet, 'L13', '\n월\n\n일', approvalBoxTop);
     _text(sheet, 'M13', '결\n\n\n재', approvalBoxTop);
+    sheet.cell(xls.CellIndex.indexByString('L20')).cellStyle = approvalBoxBottom;
+    sheet.cell(xls.CellIndex.indexByString('M20')).cellStyle = approvalBoxBottom;
 
     _styleRectangle(sheet, 1, 17, 23, 24, corporationStyle);
     sheet.merge(
@@ -464,7 +468,6 @@ class KrcExcelStandard {
     final overviewTextStyle = xls.CellStyle(
       horizontalAlign: xls.HorizontalAlign.Left,
       verticalAlign: xls.VerticalAlign.Center,
-      textWrapping: xls.TextWrapping.Clip,
     );
     final overviewSectionStyle = overviewTextStyle.copyWith(boldVal: true);
 

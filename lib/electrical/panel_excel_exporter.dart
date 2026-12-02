@@ -1,289 +1,29 @@
 import 'dart:io';
 import 'dart:typed_data';
-
-import 'package:excel/excel.dart' as xls;
-import 'package:file_saver/file_saver.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-
-import 'panel_catalog.dart';
+import '../main.dart' show ExcelExporter;
+import '../discipline_export_adapter.dart';
 import '../krc_excel_standard.dart';
 import 'panel_models.dart';
-import 'panel_rules.dart';
+import 'package:file_saver/file_saver.dart';
 
-/// Independent *electrical review workbook*, intentionally not the mechanical
-/// Excel exporter. Undefined rows stay blank rather than becoming zero costs.
 class PanelExcelOutput {
   const PanelExcelOutput(this.path, this.fileName, this.bytes);
-  final String path;
-  final String fileName;
+  final String path,fileName;
   final Uint8List bytes;
 }
 
 class PanelExcelExporter {
-  static const sheets = <String>[
-    '표지', '사업개요', '총괄표', '순공사비', '일위대가',
-    '일위대가산출근거', '단가대비', '물량산출표', '운임', '견적서',
-  ];
-
-  static final _headerStyle = xls.CellStyle(
-    bold: true,
-    fontColorHex: xls.ExcelColor.white,
-    backgroundColorHex: xls.ExcelColor.fromHexString('#243F63'),
-    textWrapping: xls.TextWrapping.WrapText,
-  );
-  static final _titleStyle = xls.CellStyle(
-    bold: true,
-    fontSize: 17,
-    backgroundColorHex: xls.ExcelColor.fromHexString('#DCE8F3'),
-    textWrapping: xls.TextWrapping.WrapText,
-  );
-  static final _numberStyle = xls.CellStyle(
-    numberFormat: const xls.CustomNumericNumFormat(formatCode: '#,##0.##'),
-  );
-
-  static void _cell(xls.Sheet sh, int row, int column, Object? value,
-      {bool header = false, bool title = false}) {
-    final target = sh.cell(xls.CellIndex.indexByColumnRow(
-      columnIndex: column, rowIndex: row));
-    if (value is String) {
-      target.value = xls.TextCellValue(value);
-    } else if (value is int) {
-      target.value = xls.IntCellValue(value);
-    } else if (value is double && value.isFinite) {
-      target.value = xls.DoubleCellValue(value);
-    }
-    if (header) target.cellStyle = _headerStyle;
-    if (title) target.cellStyle = _titleStyle;
-    if (value is num) target.cellStyle = _numberStyle;
-  }
-
-  static String _col(int zeroBased) {
-    var n = zeroBased + 1;
-    var value = '';
-    while (n > 0) {
-      n--;
-      value = String.fromCharCode(65 + n % 26) + value;
-      n ~/= 26;
-    }
-    return value;
-  }
-
-  static void _formula(xls.Sheet sh, int row, int col, String expression) {
-    sh.cell(xls.CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row))
-      ..value = xls.FormulaCellValue(expression)
-      ..cellStyle = _numberStyle;
-  }
-
-  static void _header(xls.Sheet sheet, List<String> names,
-      {List<double>? widths}) {
-    for (var i = 0; i < names.length; i++) {
-      _cell(sheet, 2, i, names[i], header: true);
-      sheet.setColumnWidth(i, widths != null && i < widths.length
-        ? widths[i] : (i == 0 ? 19 : 17));
-    }
-  }
-
-  static void _title(xls.Sheet sh, String text) {
-    _cell(sh, 0, 0, text, title: true);
-    _cell(sh, 1, 0, '검토용 · 미확정 항목을 제외한 금액은 잠정 부분합계이며 확정 공사비가 아닙니다.');
-  }
-
-  static Uint8List build({required String projectTitle,
-    required String projectId, required List<ElectricalPanelRecord> panels,
-    ExcelProjectMeta? meta}) {
-    final wb = xls.Excel.createExcel();
-    wb.rename('Sheet1', sheets.first);
-    for (final name in sheets.skip(1)) { wb[name]; }
-    final results = <String, PanelEstimateResult>{};
-    for (final panel in panels) {
-      if (results.containsKey(panel.id)) {
-        throw StateError('중복 배전반 ID가 있어 Excel 산출을 중단합니다.');
-      }
-      results[panel.id] = calculatePanelEstimate(panel);
-    }
-    final list = <({ElectricalPanelRecord panel, PanelEstimateRow row})>[];
-    for (final panel in panels) {
-      for (final row in results[panel.id]!.rows) {
-        list.add((panel: panel, row: row));
-      }
-    }
-    final unresolved = results.values.fold<int>(0,
-      (sum, e) => sum + e.unresolvedCount + e.reviewNotes.length);
-    final subtotal = results.values.fold<double>(0,
-      (sum, e) => sum + e.verifiedSubtotal);
-
-    final effectiveMeta = meta ?? ExcelProjectMeta(projectId: projectId, projectTitle: projectTitle);
-    final cover = wb['표지'];
-    KrcExcelStandard.buildCover(cover, effectiveMeta, fallbackTitleSuffix: '전기 배전반');
-
-    final overview = wb['사업개요'];
-    final overviewItems = <ExcelOverviewItem>[
-      for (final panel in panels)
-        ExcelOverviewItem(
-          category: panelTypeLabels[panel.panelType] ?? panel.panelType,
-          facilityName: panel.name,
-          location: panel.location,
-          specification: panel.voltage,
-          quantity: 1,
-          repairContent: panel.action == 'full' ? '전체교체' : '부분교체',
-          note: '검토 ${results[panel.id]!.unresolvedCount + results[panel.id]!.reviewNotes.length}건',
-        ),
-    ];
-    KrcExcelStandard.buildOverview(overview, effectiveMeta, overviewItems);
-
-    final detail = wb['순공사비'];
-    _title(detail, '순공사비 · 구성품별 잠정 직접공사비 (재료비·노무비·경비 분리)');
-    _header(detail, ['반 ID', '반 명칭', '구분', '자재·작업명', '규격',
-        '단위', '상태', '수량', '단가(원)', '금액(원)', '근거', '행 ID', '재료비(원)', '노무비(원)', '경비(원)'],
-      widths: [23, 24, 12, 31, 31, 10, 15, 13, 19, 21, 40, 25, 18, 18, 18]);
-    for (var i = 0; i < list.length; i++) {
-      final panel = list[i].panel;
-      final row = list[i].row;
-      final line = row.line;
-      final ok = row.status == '산출 가능';
-      final catKr = line.category == 'material' ? '재료비' : (line.category == 'labor' ? '노무비' : '경비');
-      final rate = ok ? (line.category == 'labor' && line.unitPrice == null ? line.laborCoefficient! * line.laborWage! : line.unitPrice) : null;
-      final vals = <Object?>[panel.id, panel.name, catKr,
-        line.label, line.specification, line.unit, row.status,
-        line.included ? line.quantity : null, rate, null,
-        '${line.source}${row.note.isEmpty ? '' : ' / ${row.note}'}', line.id, null, null, null];
-      for (var j = 0; j < vals.length; j++) { _cell(detail, i + 3, j, vals[j]); }
-      if (ok) {
-        final er = i + 4;
-        _formula(detail, i + 3, 9, 'H$er*I$er');
-        _formula(detail, i + 3, 12, 'IF(C$er="재료비",J$er,0)');
-        _formula(detail, i + 3, 13, 'IF(C$er="노무비",J$er,0)');
-        _formula(detail, i + 3, 14, 'IF(C$er="경비",J$er,0)');
-      }
-    }
-    final lastDetailRow = list.length + 3;
-
-    final summary = wb['총괄표'];
-    KrcExcelStandard.buildSummary(
-      summary,
-      projectTitle: effectiveMeta.projectTitle,
-      tradeColumnTitle: '전기공사',
-      directCostSheetName: '순공사비',
-      categoryColumn: 'C',
-      amountColumn: 'J',
-      firstDirectRow: 4,
-      lastDirectRow: lastDetailRow,
-      materialKey: '재료비',
-      laborKey: '노무비',
-      expenseKey: '경비',
-      hasDirectRows: list.isNotEmpty,
-      ensureB9NonNull: true,
-      footerWarning: unresolved > 0
-        ? '※ 배전반 검토 미완료 $unresolved건 (잠정 직접비 검산 ${subtotal.toStringAsFixed(0)}원).'
-        : '',
-    );
-
-    final unitCost = wb['일위대가'];
-    _title(unitCost, '일위대가 · 설치/조립/결선/철거 등');
-    _header(unitCost, ['반 명칭', '품명', '규격', '단위', '수량', '노무계수(인/단위)',
-      '노임(원/인)', '직접 노무단가', '적용 단가', '상태'],
-      widths: [24, 29, 28, 12, 15, 21, 21, 21, 19, 18]);
-    var n = 3;
-    for (final item in list.where((e) => e.row.line.category == 'labor')) {
-      final line = item.row.line;
-      final vals = <Object?>[item.panel.name, line.label, line.specification,
-        line.unit, line.quantity, line.laborCoefficient, line.laborWage,
-        line.unitPrice, item.row.status == '산출 가능' ?
-          (line.unitPrice ?? line.laborCoefficient! * line.laborWage!) : null,
-        item.row.status];
-      for (var j=0; j<vals.length; j++) { _cell(unitCost,n,j,vals[j]); }
-      n++;
-    }
-
-    final basis = wb['일위대가산출근거'];
-    _title(basis, '일위대가산출근거 · 현장 노무/작업 항목');
-    _header(basis, ['반 ID', '행 ID', '작업명', '단위', '수량', '노무계수',
-      '노임', '원/단위', '증빙·기준일', '검토 상태', '비고'],
-      widths: [22,24,28,10,12,16,17,18,47,16,34]);
-    n=3;
-    for (final item in list.where((e) => e.row.line.category == 'labor')) {
-      final l=item.row.line;
-      final vals=<Object?>[item.panel.id,l.id,l.label,l.unit,l.quantity,
-        l.laborCoefficient,l.laborWage,l.unitPrice,l.source,item.row.status,l.note];
-      for(var j=0;j<vals.length;j++){_cell(basis,n,j,vals[j]);}
-      n++;
-    }
-
-    final comp = wb['단가대비'];
-    _title(comp, '단가대비 · 선택한 2026 설계단가 원문 추적');
-    _header(comp, ['반 명칭','품명','규격','단위','적용단가','자료 ID',
-      '단가코드','기준일','근거','검토 상태'],
-      widths: [24,30,32,11,19,16,24,17,49,18]);
-    n=3;
-    for (final item in list.where((e) => e.row.line.category == 'material')) {
-      final l=item.row.line;
-      final vals=<Object?>[item.panel.name,l.label,l.specification,l.unit,
-        item.row.status == '산출 가능' ? l.unitPrice : null,
-        l.catalogEntryId,l.catalogCode,l.catalogDate,l.source,item.row.status];
-      for(var j=0;j<vals.length;j++){_cell(comp,n,j,vals[j]);}
-      n++;
-    }
-
-    final qty = wb['물량산출표'];
-    _title(qty, '물량산출표 · 입력 수량 근거와 내역 행 ID');
-    _header(qty, ['반 명칭','행 ID','시공 항목','규격','단위','실측·적용 수량',
-      '현장 메모/산식','검토 상태'],
-      widths: [25,24,29,32,12,20,49,19]);
-    for (var i=0;i<list.length;i++) {
-      final l=list[i].row.line;
-      final vals=<Object?>[list[i].panel.name,l.id,l.label,l.specification,
-        l.unit,l.included?l.quantity:null,l.note,list[i].row.status];
-      for(var j=0;j<vals.length;j++){_cell(qty,i+3,j,vals[j]);}
-    }
-
-    final freight = wb['운임'];
-    _title(freight,'운임 · 현장 장비/양중/운반 검토');
-    _header(freight,['반 명칭','운반·경비 항목','규격','단위','수량',
-      '원/단위','금액','근거','검토 상태'],
-      widths:[26,30,26,11,14,18,18,49,19]);
-    n=3;
-    for(final item in list.where((x)=>x.row.line.category=='expense')) {
-      final l=item.row.line;
-      final vals=<Object?>[item.panel.name,l.label,l.specification,l.unit,
-        l.quantity,item.row.status=='산출 가능'?l.unitPrice:null,
-        item.row.status=='산출 가능'?item.row.amount:null,l.source,item.row.status];
-      for(var j=0;j<vals.length;j++){_cell(freight,n,j,vals[j]);}
-      n++;
-    }
-
-    final quotes=wb['견적서'];
-    _title(quotes,'견적서 · 실제 견적 증빙 확인(첨부파일 별도 보관)');
-    _header(quotes,['반 명칭','견적 대상','규격','단위','수량','견적 단가',
-      '견적번호·출처','상태','검토 메모'],
-      widths:[25,30,30,12,14,20,48,18,42]);
-    n=3;
-    for(final item in list.where((x)=>x.row.line.source.contains('견적'))) {
-      final l=item.row.line;
-      final vals=<Object?>[item.panel.name,l.label,l.specification,l.unit,
-        l.quantity,item.row.status=='산출 가능'?l.unitPrice:null,
-        l.source,item.row.status,l.note];
-      for(var j=0;j<vals.length;j++){_cell(quotes,n,j,vals[j]);}
-      n++;
-    }
-
-    wb.setDefaultSheet('표지');
-    final bytes=wb.save();
-    if(bytes==null||bytes.isEmpty) {throw StateError('전기 검토 내역서 생성 실패');}
-    final output=Uint8List.fromList(bytes);
-    // Basic output integrity, not a substitute for desktop Excel validation.
-    final readBack=xls.Excel.decodeBytes(output);
-    for (final name in sheets) {
-      if (!readBack.tables.containsKey(name)) {
-        throw StateError('Excel 필수 시트 누락: $name');
-      }
-    }
-    return output;
+  static const sheets = <String>['표지','사업개요','총괄표','순공사비','일위대가','일위대가산출근거','단가대비','물량산출표','운임','견적서'];
+  static Uint8List build({required String projectId, required String projectTitle, required List<ElectricalPanelRecord> panels, ExcelProjectMeta? meta}) {
+    final effectiveMeta=meta??ExcelProjectMeta(projectId:projectId,projectTitle:projectTitle);
+    return ExcelExporter.build(mapElectricalEstimate(effectiveMeta,panels,const []));
   }
 
   static Future<PanelExcelOutput> createLocal({required String projectTitle,
-    required String projectId, required List<ElectricalPanelRecord> panels}) async {
-    final bytes=build(projectTitle:projectTitle,projectId:projectId,panels:panels);
+    required String projectId, required List<ElectricalPanelRecord> panels, ExcelProjectMeta? meta}) async {
+    final bytes=build(projectTitle:projectTitle,projectId:projectId,panels:panels,meta:meta);
     final folder=Directory(p.join((await getApplicationDocumentsDirectory()).path,
       'generated_electrical_xlsx'));
     await folder.create(recursive:true);

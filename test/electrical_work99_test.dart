@@ -89,11 +89,14 @@ void main(){
     final doc=excel.Excel.decodeBytes(bytes);
     expect(doc.tables.keys.toList(),ElectricalIntegratedExcel.sheets);
     final sh=doc['순공사비'];
-    expect(sh.cell(excel.CellIndex.indexByString('J4')).value,isNotNull);
-    expect(sh.cell(excel.CellIndex.indexByString('J5')).value,isNull);
+    final pricedRow=sh.rows.indexWhere((r)=>r.length>15 && (r[15]?.value.toString()??'').contains('산출 가능'))+1;
+    final unknownRow=sh.rows.indexWhere((r)=>r.length>15 && (r[15]?.value.toString()??'').contains('검토 필요'))+1;
+    expect(pricedRow,greaterThan(0)); expect(unknownRow,greaterThan(0));
+    expect(sh.cell(excel.CellIndex.indexByString('I$pricedRow')).value,isA<excel.FormulaCellValue>());
+    expect(sh.cell(excel.CellIndex.indexByString('F$pricedRow')).value.toString(),contains('115'));
+    expect(sh.cell(excel.CellIndex.indexByString('I$unknownRow')).value,isNull);
     final quantities=doc['물량산출표'];
-    expect(quantities.cell(excel.CellIndex.indexByString('I4')).value.toString(),contains('115'));
-    expect(quantities.cell(excel.CellIndex.indexByString('G4')).value.toString(),contains('100'));
-    expect(doc['총괄표'].cell(excel.CellIndex.indexByString('B8')).value,isNotNull);
+    expect(quantities.cell(excel.CellIndex.indexByString('I5')).value.toString(),contains('100'));
+    expect(doc['총괄표'].cell(excel.CellIndex.indexByString('E6')).value,isA<excel.FormulaCellValue>());
   });
 }

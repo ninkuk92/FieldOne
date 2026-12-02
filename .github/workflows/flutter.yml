@@ -5,15 +5,35 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: '전체 검증 후 별도 테스트 APK 생성'
+        type: boolean
+        default: true
+      target_abi:
+        description: '테스트 기기 ABI (universal은 모든 지원 ABI)'
+        type: choice
+        options: [universal, arm64, x64]
+        default: universal
+concurrency:
+  group: fieldone-ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   android:
-    name: Flutter tests and Android APK
+    name: Flutter validation and optional test APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Offline source and collaboration checks
+        run: |
+          python3 VALIDATE_SOURCE_6_PASSES.py
+          python3 scripts/check_collaboration.py
+          python3 scripts/check_update.py
+          python3 scripts/check_ci.py
+          chmod +x android/gradlew
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,12 +45,36 @@ jobs:
         with:
           flutter-version: ${{ steps.sdk.outputs.version }}
           cache: true
+          pub-cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
       - run: flutter test --no-pub
-      - run: flutter build apk --debug --no-pub
+      - name: Restore Gradle cache for requested APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build requested test APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
+        env:
+          TARGET_ABI: ${{ inputs.target_abi }}
+        run: |
+          set -euo pipefail
+          case "$TARGET_ABI" in
+            universal) flutter build apk --debug --no-pub ;;
+            arm64) flutter build apk --debug --no-pub --target-platform android-arm64 ;;
+            x64) flutter build apk --debug --no-pub --target-platform android-x64 ;;
+            *) echo 'Unknown ABI'; exit 1 ;;
+          esac
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         with:
-          name: FieldOne-test-apk
+          name: FieldOne-test-apk-${{ inputs.target_abi }}-${{ github.run_id }}
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
+      - name: Build summary
+        if: always()
+        env:
+          REQUESTED_APK: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk == true }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          printf '### FieldOne CI\n- Commit: `%s`\n- APK requested: %s\n- Job status: %s\n' "$GITHUB_SHA" "$REQUESTED_APK" "$JOB_STATUS" >> "$GITHUB_STEP_SUMMARY"

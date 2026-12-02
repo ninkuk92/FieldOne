@@ -6,7 +6,7 @@ class ElectricalDraftItem {
       required this.specification,required this.quantity,
       this.materialAllowancePercent,this.memo='',this.surveyNo='',
       this.facility='',this.position='',this.condition='',
-      this.actionPlan='교체'});
+      this.actionPlan='교체',this.photoPaths=const []});
   final String id;
   final String catalogId;
   final String specification;
@@ -17,11 +17,13 @@ class ElectricalDraftItem {
   final String memo;
   /// BUILD121: optional field-survey metadata. Legacy JSON stays readable.
   final String surveyNo,facility,position,condition,actionPlan;
+  final List<String> photoPaths;
   Map<String,dynamic> toJson() => <String,dynamic>{
     'id':id,'catalogId':catalogId,'specification':specification,
     'quantity':quantity,'materialAllowancePercent':materialAllowancePercent,
     'memo':memo,'surveyNo':surveyNo,'facility':facility,
     'position':position,'condition':condition,'actionPlan':actionPlan,
+    if(photoPaths.isNotEmpty)'photoPaths':photoPaths,
   };
   factory ElectricalDraftItem.fromJson(Map<String,dynamic> json) =>
       ElectricalDraftItem(
@@ -37,6 +39,7 @@ class ElectricalDraftItem {
         position:(json['position'] as String?)??'',
         condition:(json['condition'] as String?)??'',
         actionPlan:(json['actionPlan'] as String?)??'교체',
+        photoPaths:(json['photoPaths'] as List<dynamic>? ?? const []).whereType<String>().toList(),
       );
 }
 

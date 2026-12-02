@@ -107,10 +107,12 @@ void main(){
     final xlsx=xls.Excel.decodeBytes(file);
     expect(xlsx.tables.keys.toList(),BuildingExcelExporter.sheets);
     final detail=xlsx['순공사비'];
-    expect(detail.cell(xls.CellIndex.indexByString('J4')).value,isNotNull);
-    expect(detail.cell(xls.CellIndex.indexByString('J5')).value,isNull);
-    expect(detail.cell(xls.CellIndex.indexByString('J6')).value,isNull);
-    expect(xlsx['총괄표'].cell(xls.CellIndex.indexByString('B7')).value,isNotNull);
+    final priced=detail.rows.indexWhere((r)=>r.length>15 && (r[15]?.value.toString()??'').contains('입력근거 산출가능'))+1;
+    final unpriced=detail.rows.indexWhere((r)=>r.length>15 && (r[15]?.value.toString()??'').contains('검토 필요'))+1;
+    expect(priced,greaterThan(0)); expect(unpriced,greaterThan(0));
+    expect(detail.cell(xls.CellIndex.indexByString('I$priced')).value,isA<xls.FormulaCellValue>());
+    expect(detail.cell(xls.CellIndex.indexByString('I$unpriced')).value,isNull);
+    expect(xlsx['총괄표'].cell(xls.CellIndex.indexByString('E6')).value,isA<xls.FormulaCellValue>());
   });
   test('2026 자재단가 후보는 규격·단위·출처가 완전히 일치한 경우만 조회',(){
     PriceCatalogEntry candidate({String spec='우레탄 옥상 방수',

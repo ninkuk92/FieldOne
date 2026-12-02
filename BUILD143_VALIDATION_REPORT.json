@@ -1,0 +1,40 @@
+{
+  "base": "User-provided BUILD142 ZIP",
+  "version": "0.9.6+143",
+  "static_six_passes": "PASS",
+  "collaboration_checks": 16,
+  "all_original_assets_unchanged": true,
+  "workflow_yaml_parses": true,
+  "modified": [
+    ".github/workflows/flutter.yml",
+    ".gitignore",
+    "00_START_APK_BUILD.cmd",
+    "01_FINAL_UPDATE_APK_BUILD.cmd",
+    "README.md",
+    "VALIDATE_SOURCE_6_PASSES.py",
+    "android/.gitignore",
+    "lib/building/building_ui.dart",
+    "lib/main.dart",
+    "pubspec.yaml",
+    "test/build135_widget_regression_test.dart"
+  ],
+  "added": [
+    ".github/pull_request_template.md",
+    "AGENTS.md",
+    "BUILD143_APK_BUILDER.ps1",
+    "BUILD143_COLLABORATION_VALIDATION.txt",
+    "CHANGELOG.md",
+    "HANDOVER.md",
+    "KNOWN_ISSUES.md",
+    "README_BUILD143_GITHUB.md",
+    "scripts/check_collaboration.py"
+  ],
+  "removed": [
+    "BUILD141_APK_BUILDER.ps1"
+  ],
+  "flutter_analyze": "NOT RUN: SDK unavailable",
+  "flutter_test": "NOT RUN: SDK unavailable",
+  "apk": "NOT BUILT",
+  "device": "NOT TESTED",
+  "github": "Read-only verification; main was BUILD141; no branch/commit pushed"
+}

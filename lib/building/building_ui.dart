@@ -1,3 +1,8 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
+
+import '../photo_storage.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +13,7 @@ import 'building_cost.dart';
 import 'building_cost_input.dart';
 import '../catalog_search_dialog.dart';
 import '../discipline_report.dart';
+import '../discipline_export_adapter.dart';
 import '../estimate_preview_page.dart';
 import '../krc_excel_standard.dart';
 import 'building_excel.dart';
@@ -72,6 +78,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     var defect=old?.defect??buildingDefectsFor(kindId).first;
     var method=old?.method??buildingMethodsFor(kindId,defect).first;
     var direct=old?.directQuantity!=null;
+    final photoPaths=List<String>.from(old?.photoPaths??const []);
     final surveyNo=TextEditingController(text:old?.surveyNo??'');
     final facility=TextEditingController(text:old?.facility??'');
     final position=TextEditingController(text:old?.position??'');
@@ -184,6 +191,57 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
               TextField(controller:memo,maxLines:2,
                 decoration:const InputDecoration(labelText:'현장사진 번호·손상상태·안전 메모')),
               const SizedBox(height:8),
+              const SizedBox(height:10),
+              Text('현장사진 (${photoPaths.length}장)',
+                style:const TextStyle(fontWeight:FontWeight.w600)),
+              const SizedBox(height:6),
+              Wrap(spacing:8,runSpacing:6,children:[
+                FilledButton.tonalIcon(
+                  onPressed:()async{
+                    final saved=await PhotoStorage.pickAndSave(
+                      source:ImageSource.gallery,
+                      siteId:'bldg_${old?.id??DateTime.now().microsecondsSinceEpoch}',
+                      slot:photoPaths.length+2,
+                    );
+                    if(saved!=null)refresh(()=>photoPaths.add(saved));
+                  },
+                  icon:const Icon(Icons.photo_library_outlined),
+                  label:const Text('갤러리 사진 추가'),
+                ),
+                OutlinedButton.icon(
+                  onPressed:()async{
+                    final saved=await PhotoStorage.pickAndSave(
+                      source:ImageSource.camera,
+                      siteId:'bldg_${old?.id??DateTime.now().microsecondsSinceEpoch}',
+                      slot:photoPaths.length+2,
+                    );
+                    if(saved!=null)refresh(()=>photoPaths.add(saved));
+                  },
+                  icon:const Icon(Icons.camera_alt_outlined),
+                  label:const Text('카메라 촬영'),
+                ),
+              ]),
+              if(photoPaths.isNotEmpty)...[
+                const SizedBox(height:8),
+                Wrap(spacing:8,runSpacing:8,children:[
+                  for(var i=0;i<photoPaths.length;i++)
+                    Stack(children:[
+                      ClipRRect(
+                        borderRadius:BorderRadius.circular(8),
+                        child:PhotoStorage.exists(photoPaths[i])
+                          ?Image.file(File(photoPaths[i]),width:88,height:66,fit:BoxFit.cover)
+                          :Container(width:88,height:66,color:Colors.black12,
+                              child:const Icon(Icons.broken_image_outlined)),
+                      ),
+                      Positioned(top:2,right:2,child:InkWell(
+                        onTap:()=>refresh(()=>photoPaths.removeAt(i)),
+                        child:const CircleAvatar(radius:10,backgroundColor:Colors.black54,
+                          child:Icon(Icons.close,size:12,color:Colors.white)),
+                      )),
+                    ]),
+                ]),
+              ],
+              const SizedBox(height:8),
               const Text('건축 단가·노무품은 조사 저장 후 개별 검토 등록합니다. 실측 수량을 먼저 확인하세요.',
                 style:TextStyle(fontSize:12)),
               if(error.isNotEmpty)Text(error,style:const TextStyle(color:Colors.red)),
@@ -233,6 +291,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 crackWidthMm:crack,memo:memo.text.trim(),
                 measureNote:direct?measureNote.text.trim():'',
                 prices:old?.prices??const [],
+                photoPaths:List<String>.from(photoPaths),
               ));
             },child:const Text('저장')),
           ],
@@ -482,7 +541,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
       if(!mounted)return;
       final save=await showDialog<bool>(context:context,
         builder:(ctx)=>AlertDialog(title:const Text('건축 Excel 10시트 생성'),
-          content:const Text('입력 단가 출처 기준의 잠정 내역서입니다. 미확정 금액은 공란이며 제경비·VAT는 미반영입니다. 다른 위치에도 저장할까요?'),
+          content:const Text('입력 단가 출처 기준의 잠정 내역서입니다. 미확정 단가는 공란이며 기계와 동일한 총괄표 요율(검토용)을 적용합니다. 다른 위치에도 저장할까요?'),
           actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),
             child:const Text('앱 내부 보관')),
             FilledButton(onPressed:()=>Navigator.pop(ctx,true),
@@ -495,9 +554,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     finally{if(mounted)setState(()=>_exporting=false);}
   }
 
-  void _openBuildingReport() {
+  void _openBuildingReport({List<BuildingSurveyItem>? subset}) {
     final rows = <DisciplineReportRow>[
-      for (final item in _items)
+      for (final item in (subset ?? _items))
         DisciplineReportRow(
           indexLabel: item.surveyNo.isEmpty ? '기존' : item.surveyNo,
           facility: item.facility,
@@ -517,6 +576,12 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
           projectTitle: widget.projectTitle,
           meta: widget.projectMeta,
           rows: rows,
+          onExportCustomFile: () => exportDisciplineReport(
+            meta: widget.projectMeta ?? ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
+            discipline:'building', title:'건축분야', rows:[
+              for(final item in (subset ?? _items)) DisciplineReportInput(id:item.id,surveyNo:item.surveyNo,
+                facility:item.facility,location:item.position,spec:'${findBuildingKind(item.kindId)?.name??item.kindId} / ${item.specification} / ${item.method} / ${calculateBuildingQuantity(item).quantity??"미확정"} ${findBuildingKind(item.kindId)?.unit??""}',condition:item.defect,action:'${buildingScopes[item.scope]??item.scope} · ${buildingOperations[item.operation]??item.operation}',memo:item.memo,photos:item.photoPaths),
+            ]),
         ),
       ),
     );
@@ -592,31 +657,23 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
       Text(widget.projectTitle,style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:8),
       Card(
-        color:const Color(0xFFF6F9FC),
-        child:Padding(
-          padding:const EdgeInsets.all(12),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            const Text('① 조사 입력 → ② 건축 개별 복명서 → ③ 내역서 미리보기·Excel',
-              style:TextStyle(fontWeight:FontWeight.w700,fontSize:13)),
-            const SizedBox(height:8),
-            Wrap(spacing:8,runSpacing:6,children:[
-              if(_loaded&&!_locked)OutlinedButton.icon(
-                onPressed:()=>_edit(),icon:const Icon(Icons.add),
-                label:const Text('1. 건축 조사 등록')),
-              if(_loaded&&!_locked)OutlinedButton.icon(
-                onPressed:_openBuildingReport,icon:const Icon(Icons.description_outlined),
-                label:const Text('2. 개별 복명서·이메일')),
-              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.tonalIcon(
-                onPressed:_openBuildingEstimatePreview,
-                icon:const Icon(Icons.preview_outlined),
-                label:const Text('3. 내역서 미리보기')),
-              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.icon(
-                onPressed:_exporting?null:_exportExcel,
-                icon:const Icon(Icons.table_view),
-                label:Text(_exporting?'생성 중…':'Excel 10시트 출력')),
-            ]),
-          ]),
+        margin:EdgeInsets.zero,
+        child:ListTile(
+          leading:const Icon(Icons.map_outlined),
+          title:const Text('지도 서비스 · 위치도'),
+          subtitle:const Text('주소검색 · 위성지도 · 갤러리 위치도 등록'),
+          trailing:const Icon(Icons.chevron_right),
+          onTap:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
+            builder:(_)=>SurveyLocationMapPage(
+              projectId:widget.projectId,discipline:'building',
+              surveyId:'building_default',title:'건축 · ${widget.projectTitle}',))),
         ),
+      ),
+      const SizedBox(height:10),
+      if(_loaded&&!_locked)FilledButton.icon(
+        onPressed:()=>_edit(),
+        icon:const Icon(Icons.add),
+        label:const Text('건축 조사 등록'),
       ),
       const SizedBox(height:12),
       if(!_loaded)const Center(child:CircularProgressIndicator()),
@@ -629,18 +686,25 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         style:Theme.of(context).textTheme.titleMedium),
       const SizedBox(height:6),
       for(final group in _surveyGroups.entries) Card(child:ExpansionTile(
+        initiallyExpanded:true,
         key:ValueKey('building-survey-${group.key}'),
         title:Text('조사 ${group.value.first.surveyNo.isEmpty?'기존 자료':group.value.first.surveyNo}'),
         subtitle:Text('${group.value.first.facility} · 보수항목 ${group.value.length}건'),
         children:[
-          Padding(padding:const EdgeInsets.symmetric(horizontal:12),
-            child:OutlinedButton.icon(
-              onPressed:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
-                builder:(_)=>SurveyLocationMapPage(
-                  projectId:widget.projectId,discipline:'building',
-                  surveyId:group.key,title:'건축 · ${group.value.first.facility}',))),
-              icon:const Icon(Icons.map_outlined),
-              label:const Text('이 조사건 위성 위치도 등록'))),
+          Padding(padding:const EdgeInsets.fromLTRB(12,0,12,6),
+            child:Wrap(spacing:8,runSpacing:6,children:[
+              OutlinedButton.icon(
+                onPressed:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
+                  builder:(_)=>SurveyLocationMapPage(
+                    projectId:widget.projectId,discipline:'building',
+                    surveyId:group.key,title:'건축 · ${group.value.first.facility}',))),
+                icon:const Icon(Icons.map_outlined),
+                label:const Text('위성 위치도')),
+              FilledButton.tonalIcon(
+                onPressed:()=>_openBuildingReport(subset:group.value),
+                icon:const Icon(Icons.description_outlined),
+                label:const Text('복명서 만들기')),
+            ])),
           for(final item in group.value)Builder(builder:(context){
         final kind=findBuildingKind(item.kindId);
         final result=calculateBuildingQuantity(item);
@@ -650,7 +714,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         return Card(child:ExpansionTile(
           title:Text('${item.surveyNo.isEmpty?'':"조사 ${item.surveyNo} · "}${item.facility} · $name'),
           subtitle:Text('${item.position} / ${buildingScopes[item.scope]??item.scope} · '
-            '${buildingOperations[item.operation]??item.operation}\n'
+            '${buildingOperations[item.operation]??item.operation} · 사진 ${item.photoPaths.length}장\n'
             '보수수량 $q ${kind?.unit??''} · 단가/검토 ${estimate.unresolved}건'),
           children:[
             ListTile(title:Text('손상: ${item.defect} · 공법: ${item.method}'),
@@ -677,17 +741,48 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                   OutlinedButton(onPressed:_locked?null:()=>_editCost(item,stage),
                     child:Text('${buildingExpenseStages[stage]} ${item.prices.any((x)=>x.stage==stage)?'수정':'추가'}')),
               ])),
-            Row(children:[
-              TextButton.icon(onPressed:_locked?null:()=>_edit(old:item),
-                icon:const Icon(Icons.edit_outlined),label:const Text('조사 수정')),
-              TextButton.icon(onPressed:_locked?null:()=>_delete(item),
-                icon:const Icon(Icons.delete_outline),label:const Text('삭제')),
-            ]),
+            Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),
+              child:Row(children:[
+                OutlinedButton.icon(onPressed:_locked?null:()=>_edit(old:item),
+                  icon:const Icon(Icons.edit_outlined,size:18),label:const Text('수정하기')),
+                const SizedBox(width:8),
+                TextButton.icon(onPressed:_locked?null:()=>_delete(item),
+                  icon:const Icon(Icons.delete_outline),label:const Text('삭제')),
+              ])),
           ],
         ));
           }),
         ],
       )),
+      const SizedBox(height:16),
+      Card(
+        color:const Color(0xFFF6F9FC),
+        child:Padding(
+          padding:const EdgeInsets.all(12),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text('복명서 및 내역서 만들기',
+              style:Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height:4),
+            const Text('조사한 건축 항목을 바탕으로 복명서를 작성하거나 내역서를 미리보기·Excel 출력합니다.',
+              style:TextStyle(fontSize:12,color:Colors.black54)),
+            const SizedBox(height:10),
+            Wrap(spacing:8,runSpacing:6,children:[
+              if(_loaded&&!_locked)OutlinedButton.icon(
+                onPressed:()=>_openBuildingReport(),
+                icon:const Icon(Icons.description_outlined),
+                label:const Text('건축 복명서·이메일')),
+              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.tonalIcon(
+                onPressed:_openBuildingEstimatePreview,
+                icon:const Icon(Icons.preview_outlined),
+                label:const Text('내역서 미리보기')),
+              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.icon(
+                onPressed:_exporting?null:_exportExcel,
+                icon:const Icon(Icons.table_view),
+                label:Text(_exporting?'생성 중…':'건축 Excel 출력')),
+            ]),
+          ]),
+        ),
+      ),
       const SizedBox(height:40),
     ])),
   );

@@ -94,7 +94,7 @@ pass_report('5/6 2026 unit prices & legacy pump labor provenance',10234,prices)
 
 # 6) Privacy & build-result gating.
 def build_gate():
-    ps=(root/'BUILD141_APK_BUILDER.ps1').read_text(encoding='utf-8-sig')
+    ps=(root/'BUILD146_APK_BUILDER.ps1').read_text(encoding='utf-8-sig')
     app=(root/'android/app/build.gradle.kts').read_text()
     photo=(lib/'photo_storage.dart').read_text()
     tests=(root/'test/photo_storage_guard_test.dart').read_text()

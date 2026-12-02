@@ -1,47 +1,61 @@
+import 'dart:io';
+
 import '../discipline_report.dart';
+import '../discipline_export_adapter.dart';
 import '../krc_excel_standard.dart';
+import '../photo_storage.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'electrical_catalog.dart';
 import 'electrical_models.dart';
 import 'electrical_rules.dart';
 import 'panel_ui.dart';
 import 'work_ui.dart';
+import 'work_models.dart';
+import 'work_rules.dart';
 
 /// This is a review-ready offline input notebook, NOT a completed priced
 /// electrical estimate. User entries are stored independently by project id.
 class ElectricalDraftPage extends StatefulWidget {
-  const ElectricalDraftPage({super.key,required this.projectId,
-      required this.projectTitle,this.projectMeta});
+  const ElectricalDraftPage({
+    super.key,
+    required this.projectId,
+    required this.projectTitle,
+    this.projectMeta,
+  });
   final String projectId;
   final String projectTitle;
   final ExcelProjectMeta? projectMeta;
   @override
-  State<ElectricalDraftPage> createState()=>_ElectricalDraftPageState();
+  State<ElectricalDraftPage> createState() => _ElectricalDraftPageState();
 }
+
 class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
-  String _selectedId=electricalCatalog.first.id;
-  String _selectedSpec=electricalCatalog.first.specExamples.first;
-  final _customSpec=TextEditingController();
-  final _quantity=TextEditingController(text:'1');
-  final _allowance=TextEditingController();
-  final _memo=TextEditingController();
-  // Optional site metadata was added without changing legacy local-storage keys.
-  final _surveyNo=TextEditingController();
-  final _facility=TextEditingController();
-  final _position=TextEditingController();
-  String _condition='확인 필요';
-  String _actionPlan='교체';
+  String _selectedId = electricalCatalog.first.id;
+  String _selectedSpec = electricalCatalog.first.specExamples.first;
+  final _customSpec = TextEditingController();
+  final _quantity = TextEditingController(text: '1');
+  final _allowance = TextEditingController();
+  final _memo = TextEditingController();
+  final _surveyNo = TextEditingController();
+  final _facility = TextEditingController();
+  final _position = TextEditingController();
+  String _condition = '확인 필요';
+  String _actionPlan = '교체';
   String? _editingId;
-  List<ElectricalDraftItem> _items=<ElectricalDraftItem>[];
-  bool _loaded=false;
-  bool _locked=false;
-  final _scrollController=ScrollController();
-  String get _key=>'electrical_draft_v1_${widget.projectId}';
-  ElectricalCatalogEntry get _entry=>findElectricalCatalogEntry(_selectedId)!;
+  List<String> _photoPaths = <String>[];
+  List<ElectricalDraftItem> _items = <ElectricalDraftItem>[];
+  bool _loaded = false;
+  bool _locked = false;
+  final _scrollController = ScrollController();
+
+  String get _key => 'electrical_draft_v1_${widget.projectId}';
+  ElectricalCatalogEntry get _entry => findElectricalCatalogEntry(_selectedId)!;
+
   @override
-  void initState(){
+  void initState() {
     super.initState();
     final defaultFacility = widget.projectMeta?.area.trim().isNotEmpty == true
         ? widget.projectMeta!.area.trim()
@@ -49,121 +63,228 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
     if (_facility.text.isEmpty) _facility.text = defaultFacility;
     _load();
   }
+
   @override
-  void dispose(){
-    for(final controller in <TextEditingController>[
-      _customSpec,_quantity,_allowance,_memo,_surveyNo,_facility,_position,
-    ]) { controller.dispose(); }
+  void dispose() {
+    for (final controller in <TextEditingController>[
+      _customSpec,
+      _quantity,
+      _allowance,
+      _memo,
+      _surveyNo,
+      _facility,
+      _position,
+    ]) {
+      controller.dispose();
+    }
     _scrollController.dispose();
     super.dispose();
   }
+
   Future<void> _load() async {
     try {
-      final prefs=await SharedPreferences.getInstance();
-      final data=prefs.getString(_key);
-      final found=data==null?<ElectricalDraftItem>[]:
-        ElectricalDraft.decode(data,widget.projectId).items;
-      if(mounted)setState((){_items=found;_loaded=true;});
-    }catch(error){if(!mounted)return;setState((){_loaded=true;_locked=true;});
-      _message('기존 전기자료를 보호하기 위해 저장을 잠갔습니다: $error');}
-  }
-  Future<void> _persist(List<ElectricalDraftItem> next) async {
-    final prefs=await SharedPreferences.getInstance();
-    if(_locked)throw StateError('이전 저장자료 읽기 오류로 저장할 수 없습니다.');
-    final saved=await prefs.setString(_key,ElectricalDraft(projectId:widget.projectId,items:next).encode());
-    if(!saved)throw StateError('전기 조사자료 저장 실패');
-    if(mounted)setState(()=>_items=next);
-  }
-  void _message(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));
-  }
-  void _startEdit(ElectricalDraftItem item) {
-    final selected=findElectricalCatalogEntry(item.catalogId);
-    if(selected==null){_message('미지원 전기 공종이라 편집할 수 없습니다.');return;}
-    setState(() {
-      _editingId=item.id;
-      _selectedId=item.catalogId;
-      _selectedSpec=selected.specExamples.contains(item.specification)
-        ?item.specification:'직접입력';
-      _customSpec.text=selected.specExamples.contains(item.specification)
-        ?'':item.specification;
-      _quantity.text=item.quantity.toString();
-      _allowance.text=item.materialAllowancePercent?.toString()??'';
-      _memo.text=item.memo;
-      _surveyNo.text=item.surveyNo;
-      _facility.text=item.facility;
-      _position.text=item.position;
-      _condition=item.condition.isEmpty?'확인 필요':item.condition;
-      _actionPlan=item.actionPlan.isEmpty?'교체':item.actionPlan;
-    });
-    if(_scrollController.hasClients){
-      _scrollController.animateTo(0,
-        duration:const Duration(milliseconds:300),curve:Curves.easeOut);
-    }
-  }
-  void _resetEditor(){
-    setState(() {
-      _editingId=null;
-      _selectedId=electricalCatalog.first.id;
-      _selectedSpec=electricalCatalog.first.specExamples.first;
-      _condition='확인 필요';
-      _actionPlan='교체';
-      _quantity.text='1';
-      for(final c in <TextEditingController>[
-        _customSpec,_allowance,_memo,_surveyNo,_facility,_position,
-      ]) {c.clear();}
-    });
-  }
-  Future<void> _add() async {
-    final q=double.tryParse(_quantity.text.trim());
-    final a=_allowance.text.trim().isEmpty?null:double.tryParse(_allowance.text.trim());
-    final s=_selectedSpec=='직접입력'?_customSpec.text.trim():_selectedSpec;
-    if(s.isEmpty || _facility.text.trim().isEmpty ||
-       _position.text.trim().isEmpty || q==null || !q.isFinite || q<=0 ||
-       (_allowance.text.trim().isNotEmpty&&a==null)||
-       (a!=null&&(!a.isFinite||a<0||a>100))) {
-      _message('시설명·조사 위치·규격·시공수량·할증률을 확인해 주세요.');return;
-    }
-    final item=ElectricalDraftItem(
-      id:_editingId??DateTime.now().microsecondsSinceEpoch.toString(),
-      catalogId:_selectedId,specification:s,quantity:q,
-      surveyNo:_surveyNo.text.trim(), facility:_facility.text.trim(),
-      position:_position.text.trim(), condition:_condition,
-      actionPlan:_actionPlan,
-      materialAllowancePercent:_entry.supportsCableAllowance?a:null,
-      memo:_memo.text.trim(),
-    );
-    final next=_editingId==null?<ElectricalDraftItem>[..._items,item]:<ElectricalDraftItem>[
-      for(final previous in _items)
-        if(previous.id==_editingId)item else previous,
-    ];
-    try {
-      await _persist(next);
-      if(!mounted)return;
-      _resetEditor();
-      _message('전기 조사 저장 완료. 단가 및 품셈은 별도 검토가 필요합니다.');
-    } catch(error) {
-      if(mounted)_message('전기 조사 저장 실패(기존 자료 보존): $error');
+      final prefs = await SharedPreferences.getInstance();
+      final data = prefs.getString(_key);
+      final found = data == null
+          ? <ElectricalDraftItem>[]
+          : ElectricalDraft.decode(data, widget.projectId).items;
+      if (mounted) {
+        setState(() {
+          _items = found;
+          _loaded = true;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loaded = true;
+        _locked = true;
+      });
+      _message('기존 전기자료를 보호하기 위해 저장을 잠갔습니다: $error');
     }
   }
 
-  Map<String,List<ElectricalDraftItem>> get _surveyGroups {
-    final result=<String,List<ElectricalDraftItem>>{};
-    for(final item in _items){
-      // Old records with no survey number stay visible as independent entries.
-      final group=item.surveyNo.trim().isEmpty?item.id:item.surveyNo.trim();
-      result.putIfAbsent(group,()=><ElectricalDraftItem>[]).add(item);
+  Future<void> _persist(List<ElectricalDraftItem> next) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_locked) throw StateError('이전 저장자료 읽기 오류로 저장할 수 없습니다.');
+    final saved = await prefs.setString(
+      _key,
+      ElectricalDraft(projectId: widget.projectId, items: next).encode(),
+    );
+    if (!saved) throw StateError('전기 조사자료 저장 실패');
+    if (mounted) setState(() => _items = next);
+  }
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final saved = await PhotoStorage.pickAndSave(
+        source: source,
+        siteId: 'elec_${_editingId ?? DateTime.now().microsecondsSinceEpoch}',
+        slot: _photoPaths.length + 2,
+      );
+      if (saved == null || !mounted) return;
+      setState(() => _photoPaths.add(saved));
+    } catch (error) {
+      if (mounted) _message('사진 추가 실패: $error');
+    }
+  }
+
+  void _startEdit(ElectricalDraftItem item) {
+    final selected = findElectricalCatalogEntry(item.catalogId);
+    if (selected == null) {
+      _message('미지원 전기 공종이라 편집할 수 없습니다.');
+      return;
+    }
+    setState(() {
+      _editingId = item.id;
+      _selectedId = item.catalogId;
+      _selectedSpec = selected.specExamples.contains(item.specification)
+          ? item.specification
+          : '직접입력';
+      _customSpec.text = selected.specExamples.contains(item.specification)
+          ? ''
+          : item.specification;
+      _quantity.text = item.quantity.toString();
+      _allowance.text = item.materialAllowancePercent?.toString() ?? '';
+      _memo.text = item.memo;
+      _surveyNo.text = item.surveyNo;
+      _facility.text = item.facility;
+      _position.text = item.position;
+      _condition = item.condition.isEmpty ? '확인 필요' : item.condition;
+      _actionPlan = item.actionPlan.isEmpty ? '교체' : item.actionPlan;
+      _photoPaths = List<String>.from(item.photoPaths);
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _resetEditor() {
+    setState(() {
+      _editingId = null;
+      _selectedId = electricalCatalog.first.id;
+      _selectedSpec = electricalCatalog.first.specExamples.first;
+      _condition = '확인 필요';
+      _actionPlan = '교체';
+      _quantity.text = '1';
+      _photoPaths = <String>[];
+      for (final c in <TextEditingController>[
+        _customSpec,
+        _allowance,
+        _memo,
+        _surveyNo,
+        _facility,
+        _position,
+      ]) {
+        c.clear();
+      }
+    });
+  }
+
+  Future<void> _add() async {
+    final q = double.tryParse(_quantity.text.trim());
+    final a = _allowance.text.trim().isEmpty
+        ? null
+        : double.tryParse(_allowance.text.trim());
+    final s = _selectedSpec == '직접입력' ? _customSpec.text.trim() : _selectedSpec;
+    if (s.isEmpty ||
+        _facility.text.trim().isEmpty ||
+        _position.text.trim().isEmpty ||
+        q == null ||
+        !q.isFinite ||
+        q <= 0 ||
+        (_allowance.text.trim().isNotEmpty && a == null) ||
+        (a != null && (!a.isFinite || a < 0 || a > 100))) {
+      _message('시설명·조사 위치·규격·시공수량·할증률을 확인해 주세요.');
+      return;
+    }
+    final item = ElectricalDraftItem(
+      id: _editingId ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      catalogId: _selectedId,
+      specification: s,
+      quantity: q,
+      surveyNo: _surveyNo.text.trim(),
+      facility: _facility.text.trim(),
+      position: _position.text.trim(),
+      condition: _condition,
+      actionPlan: _actionPlan,
+      materialAllowancePercent: _entry.supportsCableAllowance ? a : null,
+      memo: _memo.text.trim(),
+      photoPaths: List<String>.from(_photoPaths),
+    );
+    final next = _editingId == null
+        ? <ElectricalDraftItem>[..._items, item]
+        : <ElectricalDraftItem>[
+            for (final previous in _items)
+              if (previous.id == _editingId) item else previous,
+          ];
+    try {
+      await _persist(next);
+      if (!mounted) return;
+      _resetEditor();
+      setState(() { _surveyNo.text = item.surveyNo; _facility.text = item.facility; });
+      _message('전기 조사 저장 완료. 아래 목록과 내역서 만들기에서 바로 확인할 수 있습니다.');
+    } catch (error) {
+      if (mounted) _message('전기 조사 저장 실패(기존 자료 보존): $error');
+    }
+  }
+
+  Future<void> _linkEstimate(ElectricalDraftItem item) async {
+    final action = const {'신설':'new', '교체':'replace', '철거':'remove'}[item.actionPlan];
+    if (action == null) { _message('보수·유지관리는 작업 범위를 확정한 뒤 시공내역에서 입력해 주세요.'); return; }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'electrical_work_v1_${widget.projectId}';
+      final raw = prefs.getString(key);
+      final works = raw == null ? <ElectricalWorkRecord>[] : ElectricalWorkCollection.decode(raw, widget.projectId).works;
+      final id = 'draft:${item.id}';
+      final location = '${item.facility} / ${item.position}';
+      if (works.any((w) => w.id == id)) {
+        if (mounted) _message('이미 연결된 내역입니다. 변경된 수량·단가는 내역에서 확인해 주세요.');
+      } else if (works.any((w) => w.kindId == item.catalogId && w.specification == item.specification)) {
+        if (mounted) _message('동일 공종·규격의 기존 내역이 있습니다. 중복 방지를 위해 기존 내역을 확인해 주세요.');
+      } else {
+        final entry = findElectricalCatalogEntry(item.catalogId)!;
+        final record = ElectricalWorkRecord(id:id,kindId:item.catalogId,name:'${item.facility} · ${entry.name}',
+          specification:item.specification,action:action,physicalQuantity:item.quantity,
+          allowancePercent:item.materialAllowancePercent,location:location,
+          memo:'조사번호 ${item.surveyNo} · ${item.memo}',lines:defaultWorkLines(item.catalogId,action));
+        if (!await prefs.setString(key,ElectricalWorkCollection(projectId:widget.projectId,works:[...works,record]).encode())) {
+          throw StateError('내역 저장 실패');
+        }
+        if (mounted) _message('내역 연결 완료. 단가·철거수량 등 미확정 항목을 확인하세요.');
+      }
+      if (!mounted) return;
+      await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => ElectricalWorkPage(projectId:widget.projectId,projectTitle:widget.projectTitle)));
+    } catch (error) { if (mounted) _message('내역 연결 실패: $error'); }
+  }
+
+  Map<String, List<ElectricalDraftItem>> get _surveyGroups {
+    final result = <String, List<ElectricalDraftItem>>{};
+    for (final item in _items) {
+      final group = item.surveyNo.trim().isEmpty ? item.id : item.surveyNo.trim();
+      result.putIfAbsent(group, () => <ElectricalDraftItem>[]).add(item);
     }
     return result;
   }
-  void _openElectricalReport() {
+
+  void _openElectricalReport({List<ElectricalDraftItem>? subset}) {
+    final target = subset ?? _items;
     final rows = <DisciplineReportRow>[
-      for (final item in _items)
+      for (final item in target)
         DisciplineReportRow(
           indexLabel: item.surveyNo.isEmpty ? '기존' : item.surveyNo,
           facility: item.facility.isEmpty ? widget.projectTitle : item.facility,
           location: item.position,
-          spec: '${item.equipmentName} (${item.specification})',
+          spec: '${findElectricalCatalogEntry(item.catalogId)?.name ?? item.catalogId} (${item.specification})',
           condition: item.condition,
           actionPlan: item.actionPlan,
           memo: item.memo,
@@ -178,208 +299,514 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
           projectTitle: widget.projectTitle,
           meta: widget.projectMeta,
           rows: rows,
+          onExportCustomFile: () => exportDisciplineReport(
+            meta: widget.projectMeta ?? ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
+            discipline:'electrical', title:'전기설비', rows:[
+              for(final item in target) DisciplineReportInput(id:item.id,surveyNo:item.surveyNo,
+                facility:item.facility,location:item.position,spec:'${findElectricalCatalogEntry(item.catalogId)?.name??item.catalogId} / ${item.specification} / ${item.quantity} ${findElectricalCatalogEntry(item.catalogId)?.unit??""}',condition:item.condition,action:item.actionPlan,memo:item.memo,photos:item.photoPaths),
+            ]),
+        ),
+      ),
+    );
+  }
+
+  void _openLocationMap({String? surveyId, String? title}) {
+    final id = (surveyId ?? _surveyNo.text.trim()).isEmpty
+        ? 'electrical_default'
+        : (surveyId ?? _surveyNo.text.trim());
+    final label = (title ?? _facility.text.trim()).isEmpty
+        ? '전기설비 위치도'
+        : '전기설비 · ${title ?? _facility.text.trim()}';
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SurveyLocationMapPage(
+          projectId: widget.projectId,
+          discipline: 'electrical',
+          surveyId: id,
+          title: label,
         ),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(
-      title:const Text('전기 현장조사 · 복명 · 내역'),
-      actions:[
-        IconButton(
-          tooltip:'전기 복명서 미리보기',
-          onPressed:_loaded&&!_locked?_openElectricalReport:null,
-          icon:const Icon(Icons.description_outlined),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('전기설비 현장조사'),
+          actions: [
+            IconButton(
+              tooltip: '전기 복명서 미리보기',
+              onPressed: _loaded && !_locked ? () => _openElectricalReport() : null,
+              icon: const Icon(Icons.description_outlined),
+            ),
+            TextButton.icon(
+              onPressed: _loaded && !_locked ? _add : null,
+              icon: Icon(_editingId == null ? Icons.save_outlined : Icons.check),
+              label: Text(_editingId == null ? '저장' : '수정저장'),
+            ),
+          ],
         ),
-        TextButton.icon(
-          onPressed:_loaded&&!_locked?_add:null,
-          icon:Icon(_editingId==null?Icons.save_outlined:Icons.check),
-          label:Text(_editingId==null?'저장':'수정저장'),
+        body: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 72),
+          child: ListView(
+            controller: _scrollController,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            children: <Widget>[
+              Text(
+                widget.projectTitle,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _editingId == null ? '전기설비 조사 등록' : '기존 전기설비 조사 수정',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _surveyNo,
+                decoration: const InputDecoration(
+                  labelText: '조사번호 (같은 번호의 설비는 묶어서 표시)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _facility,
+                decoration: const InputDecoration(
+                  labelText: '시설명 · 예: ○○배수장',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _position,
+                decoration: const InputDecoration(
+                  labelText: '조사 위치 · 예: 전기실 인입반',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: const Icon(Icons.map_outlined),
+                  title: const Text('지도 서비스 · 위치도'),
+                  subtitle: const Text('주소검색 · 위성지도 · 갤러리 위치도 등록'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openLocationMap(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                key: ValueKey('group-${_entry.group}'),
+                initialValue: _entry.group,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: '설비 분류', border: OutlineInputBorder()),
+                items: electricalCatalog.map((e) => e.group).toSet().map((group) =>
+                  DropdownMenuItem(value: group, child: Text(group))).toList(),
+                onChanged: (group) {
+                  if (group == null || group == _entry.group) return;
+                  final found = electricalCatalog.firstWhere((e) => e.group == group);
+                  setState(() { _selectedId = found.id; _selectedSpec = found.specExamples.first; _allowance.clear(); });
+                },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: ValueKey('catalog-$_editingId-$_selectedId'),
+                initialValue: _selectedId,
+                decoration: const InputDecoration(
+                  labelText: '전기 공종',
+                  border: OutlineInputBorder(),
+                ),
+                isExpanded: true,
+                items: electricalCatalog.where((entry) => entry.group == _entry.group)
+                    .map(
+                      (entry) => DropdownMenuItem<String>(
+                        value: entry.id,
+                        child: Text('${entry.group} · ${entry.name}'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (id) {
+                  if (id == null) return;
+                  final found = findElectricalCatalogEntry(id)!;
+                  setState(() {
+                    _selectedId = id;
+                    _selectedSpec = found.specExamples.first;
+                    _allowance.clear();
+                  });
+                },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: ValueKey<String>('$_selectedId-$_editingId-$_selectedSpec'),
+                initialValue: _selectedSpec,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: '규격',
+                  border: OutlineInputBorder(),
+                ),
+                items: _entry.specExamples
+                    .map(
+                      (spec) => DropdownMenuItem<String>(
+                        value: spec,
+                        child: Text(spec),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => _selectedSpec = value);
+                },
+              ),
+              if (_selectedSpec == '직접입력') ...<Widget>[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _customSpec,
+                  decoration: const InputDecoration(
+                    labelText: '실제 규격',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              TextField(
+                controller: _quantity,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: '실제 설치수량 (${_entry.unit})',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (_entry.supportsCableAllowance) ...<Widget>[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _allowance,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: '케이블 자재할증률(%, 미입력 시 검토 필요)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: ValueKey('condition-$_editingId-$_condition'),
+                initialValue: _condition,
+                decoration: const InputDecoration(
+                  labelText: '설비 상태',
+                  border: OutlineInputBorder(),
+                ),
+                items: const ['확인 필요', '정상', '불량', '운전불가']
+                    .map(
+                      (value) => DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => _condition = value);
+                },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: ValueKey('action-$_editingId-$_actionPlan'),
+                initialValue: _actionPlan,
+                decoration: const InputDecoration(
+                  labelText: '조치 계획',
+                  border: OutlineInputBorder(),
+                ),
+                items: const ['신설', '교체', '보수', '철거', '유지관리']
+                    .map(
+                      (value) => DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => _actionPlan = value);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _memo,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: '점검 의견·현장 메모',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '현장사진 (${_photoPaths.length}장)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () => _pickPhoto(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('갤러리에서 사진 추가'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _pickPhoto(ImageSource.camera),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('카메라 촬영'),
+                  ),
+                ],
+              ),
+              if (_photoPaths.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < _photoPaths.length; i++)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: PhotoStorage.exists(_photoPaths[i])
+                                ? Image.file(
+                                    File(_photoPaths[i]),
+                                    width: 104,
+                                    height: 78,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Container(
+                                    width: 104,
+                                    height: 78,
+                                    color: Colors.black12,
+                                    alignment: Alignment.center,
+                                    child: const Icon(Icons.broken_image_outlined),
+                                  ),
+                          ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: InkWell(
+                              onTap: () => setState(() => _photoPaths.removeAt(i)),
+                              child: const CircleAvatar(
+                                radius: 11,
+                                backgroundColor: Colors.black54,
+                                child: Icon(Icons.close, size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: _loaded && !_locked ? _add : null,
+                icon: Icon(_editingId == null ? Icons.add : Icons.save_outlined),
+                label: Text(_editingId == null ? '전기 설비 조사 저장' : '수정 내용 저장'),
+              ),
+              if (_editingId != null)
+                TextButton(
+                  onPressed: _resetEditor,
+                  child: const Text('수정 취소 · 새 조사 입력'),
+                ),
+              const SizedBox(height: 20),
+              Text(
+                '전기설비 현장조사 (${_surveyGroups.length}건 / 설비 ${_items.length}개)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              if (!_loaded) const Center(child: CircularProgressIndicator()),
+              if (_locked)
+                const Card(
+                  child: ListTile(
+                    leading: Icon(Icons.lock_outline),
+                    title: Text('원본 보호: 저장 잠금'),
+                    subtitle: Text('기존 전기자료를 읽지 못하여 덮어쓰기를 막았습니다.'),
+                  ),
+                ),
+              if (_loaded && _items.isEmpty)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Text('등록된 전기설비가 없습니다. 위에서 조사번호와 시설명을 입력해 저장하세요.'),
+                  ),
+                ),
+              for (final group in _surveyGroups.entries)
+                Card(
+                  child: ExpansionTile(
+                    initiallyExpanded: true,
+                    key: ValueKey('electrical-survey-${group.key}'),
+                    title: Text(
+                      '조사 ${group.value.first.surveyNo.isEmpty ? '기존 자료' : group.value.first.surveyNo}',
+                    ),
+                    subtitle: Text(
+                      '${group.value.first.facility.isEmpty ? '시설명 미입력' : group.value.first.facility} · 설비 ${group.value.length}개',
+                    ),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _openLocationMap(
+                                surveyId: group.key,
+                                title: group.value.first.facility,
+                              ),
+                              icon: const Icon(Icons.map_outlined),
+                              label: const Text('위성 위치도'),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: () => _openElectricalReport(subset: group.value),
+                              icon: const Icon(Icons.description_outlined),
+                              label: const Text('복명서 만들기'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      for (final item in group.value)
+                        Builder(
+                          builder: (context) {
+                            final entry = findElectricalCatalogEntry(item.catalogId);
+                            if (entry == null) {
+                              return ListTile(
+                                title: Text('미지원 항목 ${item.catalogId}'),
+                                subtitle: const Text('검토 필요'),
+                              );
+                            }
+                            final result = calculateElectricalQuantity(item);
+                            final material = result.materialQuantity == null
+                                ? '미확정'
+                                : result.materialQuantity!.toStringAsFixed(2);
+                            return Column(
+                              children: [
+                                ListTile(
+                                  leading: const Icon(Icons.electrical_services_outlined),
+                                  title: Text('${entry.name} · ${item.specification}'),
+                                  subtitle: Text(
+                                    '${item.position.isEmpty ? '위치 미입력' : item.position} / '
+                                    '${item.condition.isEmpty ? '상태 미입력' : item.condition} / '
+                                    '${item.actionPlan} · 사진 ${item.photoPaths.length}장\n'
+                                    '시공 ${item.quantity} ${entry.unit} · 자재 $material · 노무 ${result.laborQuantity} ${entry.unit}',
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.delete_outline),
+                                    tooltip: '삭제',
+                                    onPressed: () async {
+                                      try {
+                                        await _persist(
+                                          _items.where((x) => x.id != item.id).toList(),
+                                        );
+                                        if (mounted && _editingId == item.id) {
+                                          _resetEditor();
+                                        }
+                                      } catch (error) {
+                                        if (mounted) _message('삭제 실패: $error');
+                                      }
+                                    },
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                  child: Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        onPressed: () => _startEdit(item),
+                                        icon: const Icon(Icons.edit_outlined, size: 18),
+                                        label: const Text('수정하기'),
+                                      ),
+                                      if (workKinds.containsKey(item.catalogId))
+                                        OutlinedButton.icon(onPressed: () => _linkEstimate(item), icon: const Icon(Icons.calculate_outlined), label: const Text('내역 연결')),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Card(
+                color: const Color(0xFFF6F9FC),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '복명서 및 내역서 만들기',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        '조사한 전기설비를 바탕으로 복명서를 작성하거나 배전반·시공 내역서를 편집·출력합니다.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _loaded && !_locked
+                                ? () => _openElectricalReport()
+                                : null,
+                            icon: const Icon(Icons.description_outlined),
+                            label: const Text('전기 복명서·이메일'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ElectricalPanelPage(
+                                  projectId: widget.projectId,
+                                  projectTitle: widget.projectTitle,
+                                  projectMeta: widget.projectMeta,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.space_dashboard_outlined),
+                            label: const Text('배전반·MCC 내역'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ElectricalWorkPage(
+                                  projectId: widget.projectId,
+                                  projectTitle: widget.projectTitle,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.electrical_services),
+                            label: const Text('전동기·케이블 시공내역'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ElectricalIntegratedExportButton(
+                        projectId: widget.projectId,
+                        projectTitle: widget.projectTitle,
+                        projectMeta: widget.projectMeta,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
+            ],
+          ),
         ),
-      ],
-    ),
-    body:SafeArea(top:false,minimum: const EdgeInsets.only(bottom:72),child:ListView(controller:_scrollController,
-      padding:const EdgeInsets.fromLTRB(16,16,16,40),children:<Widget>[
-      Text(widget.projectTitle,style:Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height:8),
-      Card(
-        color:const Color(0xFFF6F9FC),
-        child:Padding(
-          padding:const EdgeInsets.all(12),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            const Text('① 전기 조사 입력 → ② 전기 개별 복명서 → ③ 내역서 작업·미리보기',
-              style:TextStyle(fontWeight:FontWeight.w700,fontSize:13)),
-            const SizedBox(height:8),
-            Wrap(spacing:8,runSpacing:6,children:[
-              OutlinedButton.icon(
-                onPressed:_loaded&&!_locked?_openElectricalReport:null,
-                icon:const Icon(Icons.description_outlined),
-                label:const Text('개별 복명서·이메일'),
-              ),
-              OutlinedButton.icon(
-                onPressed:()=>Navigator.push<void>(context, MaterialPageRoute(
-                  builder:(_)=>ElectricalPanelPage(projectId:widget.projectId,
-                    projectTitle:widget.projectTitle))),
-                icon:const Icon(Icons.space_dashboard_outlined),
-                label:const Text('배전반·MCC 내역'),
-              ),
-              OutlinedButton.icon(
-                onPressed:()=>Navigator.push<void>(context, MaterialPageRoute(
-                  builder:(_)=>ElectricalWorkPage(projectId:widget.projectId,
-                    projectTitle:widget.projectTitle))),
-                icon:const Icon(Icons.electrical_services),
-                label:const Text('전동기·케이블 시공내역'),
-              ),
-            ]),
-            const SizedBox(height:8),
-            ElectricalIntegratedExportButton(projectId:widget.projectId,
-              projectTitle:widget.projectTitle,projectMeta:widget.projectMeta),
-          ]),
-        ),
-      ),
-      const SizedBox(height:8),
-      const SizedBox(height:5),
-      const Text('2026년 품셈·자재단가를 검증하지 않은 항목은 자동으로 금액 확정하지 않습니다.',
-        style:TextStyle(color:Colors.deepOrange,fontSize:12)),
-      const SizedBox(height:12),
-      Text(_editingId==null?'전기설비 조사 등록':'기존 전기설비 조사 수정',
-        style:Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height:10),
-      TextField(controller:_surveyNo,
-        decoration:const InputDecoration(labelText:'조사번호 (같은 번호의 설비는 묶어서 표시)',border:OutlineInputBorder())),
-      const SizedBox(height:10),
-      TextField(controller:_facility,
-        decoration:const InputDecoration(labelText:'시설명 · 예: ○○배수장',border:OutlineInputBorder())),
-      const SizedBox(height:10),
-      TextField(controller:_position,
-        decoration:const InputDecoration(labelText:'조사 위치 · 예: 전기실 인입반',border:OutlineInputBorder())),
-      const SizedBox(height:10),
-      DropdownButtonFormField<String>(
-        key:ValueKey('catalog-$_editingId-$_selectedId'),
-        initialValue:_selectedId,decoration:const InputDecoration(labelText:'전기 공종',border:OutlineInputBorder()),
-        isExpanded:true,
-        items:electricalCatalog.map((entry)=>DropdownMenuItem<String>(
-          value:entry.id,child:Text('${entry.group} · ${entry.name}'))).toList(),
-        onChanged:(id){if(id==null)return;final found=findElectricalCatalogEntry(id)!;
-          setState((){_selectedId=id;_selectedSpec=found.specExamples.first;_allowance.clear();});},
-      ),
-      const SizedBox(height:10),
-      DropdownButtonFormField<String>(
-        key:ValueKey<String>('$_selectedId-$_editingId-$_selectedSpec'),
-        initialValue:_selectedSpec,isExpanded:true,
-        decoration:const InputDecoration(labelText:'규격 후보(표준 구간 확정 전)',border:OutlineInputBorder()),
-        items:_entry.specExamples.map((spec)=>DropdownMenuItem<String>(value:spec,child:Text(spec))).toList(),
-        onChanged:(value){if(value!=null)setState(()=>_selectedSpec=value);},
-      ),
-      if(_selectedSpec=='직접입력') ...<Widget>[
-        const SizedBox(height:10),TextField(controller:_customSpec,
-          decoration:const InputDecoration(labelText:'실제 규격',border:OutlineInputBorder())),
-      ],
-      const SizedBox(height:10),TextField(controller:_quantity,
-        keyboardType:const TextInputType.numberWithOptions(decimal:true),
-        decoration:InputDecoration(labelText:'실제 설치수량 (${_entry.unit})',border:const OutlineInputBorder())),
-      if(_entry.supportsCableAllowance) ...<Widget>[
-        const SizedBox(height:10),TextField(controller:_allowance,
-          keyboardType:const TextInputType.numberWithOptions(decimal:true),
-          decoration:const InputDecoration(labelText:'케이블 자재할증률(%, 미입력 시 검토 필요)',border:OutlineInputBorder())),
-      ],
-      const SizedBox(height:10),
-      DropdownButtonFormField<String>(
-        key:ValueKey('condition-$_editingId-$_condition'),
-        initialValue:_condition,
-        decoration:const InputDecoration(labelText:'설비 상태',border:OutlineInputBorder()),
-        items:const ['확인 필요','정상','불량','운전불가'].map((value)=>
-          DropdownMenuItem<String>(value:value,child:Text(value))).toList(),
-        onChanged:(value){if(value!=null)setState(()=>_condition=value);},
-      ),
-      const SizedBox(height:10),
-      DropdownButtonFormField<String>(
-        key:ValueKey('action-$_editingId-$_actionPlan'),
-        initialValue:_actionPlan,
-        decoration:const InputDecoration(labelText:'조치 계획',border:OutlineInputBorder()),
-        items:const ['신설','교체','보수','철거','유지관리'].map((value)=>
-          DropdownMenuItem<String>(value:value,child:Text(value))).toList(),
-        onChanged:(value){if(value!=null)setState(()=>_actionPlan=value);},
-      ),
-      const SizedBox(height:10),TextField(controller:_memo,
-        decoration:const InputDecoration(labelText:'점검 의견·현장 메모',border:OutlineInputBorder())),
-      const SizedBox(height:12),FilledButton.icon(onPressed:_loaded&&!_locked?_add:null,
-        icon:Icon(_editingId==null?Icons.add:Icons.save_outlined),
-        label:Text(_editingId==null?'전기 설비 조사 저장':'수정 내용 저장')),
-      if(_editingId!=null)TextButton(onPressed:_resetEditor,
-        child:const Text('수정 취소 · 새 조사 입력')),
-      const SizedBox(height:12),
-      OutlinedButton.icon(
-        onPressed:()=>Navigator.push<void>(context, MaterialPageRoute(
-          builder:(_)=>ElectricalPanelPage(projectId:widget.projectId,
-            projectTitle:widget.projectTitle))),
-        icon:const Icon(Icons.space_dashboard_outlined),
-        label:const Text('고압반·저압반·MCC 구성품별 내역 조사'),
-      ),
-      const Text('배전반 전체교체는 일반 공종 단가와 중복 합산하지 마세요. '
-        '반별 구성품·제작·설치·철거·시험을 각각 검토합니다.'),
-      const SizedBox(height:12),
-      OutlinedButton.icon(onPressed:()=>Navigator.push<void>(context,
-        MaterialPageRoute(builder:(_)=>ElectricalWorkPage(
-          projectId:widget.projectId,projectTitle:widget.projectTitle))),
-        icon:const Icon(Icons.electrical_services),
-        label:const Text('전동기·기동장치·케이블·전선관·트레이 시공내역')),
-      const SizedBox(height:12),
-      ElectricalIntegratedExportButton(projectId:widget.projectId,
-        projectTitle:widget.projectTitle,projectMeta:widget.projectMeta),
-      const Text('기존 조사 초안은 내역서에 자동 중복 합산하지 않습니다. '
-        '배전반+신규 시공공종만 별도 ID로 합산합니다.',
-        style:TextStyle(fontSize:12)),
-      const SizedBox(height:20),
-      Text('전기설비 조사번호별 목록 (${_surveyGroups.length}건 / 설비 ${_items.length}개)',
-        style:Theme.of(context).textTheme.titleMedium),
-      if(!_loaded)const Center(child:CircularProgressIndicator()),
-      if(_locked)const Card(child:ListTile(
-        leading:Icon(Icons.lock_outline),title:Text('원본 보호: 저장 잠금'),
-        subtitle:Text('기존 전기자료를 읽지 못하여 덮어쓰기를 막았습니다.'))),
-      if(_loaded&&_items.isEmpty)const Card(child:Padding(
-        padding:EdgeInsets.all(18),child:Text('등록된 전기설비가 없습니다. 조사번호와 시설명부터 입력하세요.'))),
-      for(final group in _surveyGroups.entries) Card(child:ExpansionTile(
-        key:ValueKey('electrical-survey-${group.key}'),
-        title:Text('조사 ${group.value.first.surveyNo.isEmpty?'기존 자료':group.value.first.surveyNo}'),
-        subtitle:Text('${group.value.first.facility.isEmpty?'시설명 미입력':group.value.first.facility} · 설비 ${group.value.length}개'),
-        children:[
-          Padding(padding:const EdgeInsets.symmetric(horizontal:12),
-            child:OutlinedButton.icon(
-              onPressed:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
-                builder:(_)=>SurveyLocationMapPage(
-                  projectId:widget.projectId,discipline:'electrical',
-                  surveyId:group.key,title:'전기설비 · ${group.value.first.facility}',))),
-              icon:const Icon(Icons.map_outlined),
-              label:const Text('이 조사건 위성 위치도 등록'))),
-          for(final item in group.value)Builder(builder:(context){
-            final entry=findElectricalCatalogEntry(item.catalogId);
-            if(entry==null)return ListTile(title:Text('미지원 항목 ${item.catalogId}'),
-              subtitle:const Text('검토 필요'));
-            final result=calculateElectricalQuantity(item);
-            final material=result.materialQuantity==null?'미확정':result.materialQuantity!.toStringAsFixed(2);
-            return ListTile(
-              title:Text('${entry.name} · ${item.specification}'),
-              subtitle:Text('${item.position.isEmpty?'위치 미입력':item.position} / ${item.condition.isEmpty?'상태 미입력':item.condition} / ${item.actionPlan}\n'
-                '시공 ${item.quantity} ${entry.unit} · 자재 $material · 노무 ${result.laborQuantity} ${entry.unit}\n'
-                '${result.status}: ${result.reason}'),
-              isThreeLine:true,
-              trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-                IconButton(icon:const Icon(Icons.edit_outlined),tooltip:'수정',
-                  onPressed:()=>_startEdit(item)),
-                IconButton(icon:const Icon(Icons.delete_outline),tooltip:'삭제',
-                  onPressed:()async{try{
-                    await _persist(_items.where((x)=>x.id!=item.id).toList());
-                    if(mounted&&_editingId==item.id)_resetEditor();
-                  }catch(error){if(mounted)_message('삭제 실패: $error');}}),
-              ]),
-            );
-          }),
-        ],
-      )),
-      const SizedBox(height:32),
-    ])),
-  );
+      );
 }

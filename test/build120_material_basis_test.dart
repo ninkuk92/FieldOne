@@ -67,8 +67,8 @@ void main(){
     final book=xls.Excel.decodeBytes(bytes);
     expect(book.tables.keys.length,10);
     final sheet=book['물량산출표'];
-    expect(sheet.cell(xls.CellIndex.indexByString('Q4')).value,isNotNull);
-    expect(sheet.cell(xls.CellIndex.indexByString('R4')).value,isNotNull);
-    expect(sheet.cell(xls.CellIndex.indexByString('S4')).value,isNotNull);
+    expect(sheet.cell(xls.CellIndex.indexByString('P4')).value.toString(),contains('L'));
+    expect(sheet.cell(xls.CellIndex.indexByString('Q4')).value,isNull);
+    expect(sheet.cell(xls.CellIndex.indexByString('I4')).value,isNotNull);
   });
 }

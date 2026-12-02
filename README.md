@@ -1,3 +1,14 @@
+# BUILD145 안내
+최신 후보는 0.9.6+145. 일반 PR/main push는 검증만, APK는 Actions에서 수동 요청. [빌드 안내](README_BUILD145_CI.md).
+
+# FieldOne BUILD144 — GitHub 공동 개발 및 정식 업데이트
+
+**최신 안내:** [BUILD144 업데이트 및 배포 설정](README_BUILD144_UPDATE.md) · [BUILD143 공동개발 이력](README_BUILD143_GITHUB.md) · [AI 개발 규칙](AGENTS.md) · [작업 인수인계](HANDOVER.md) · [미해결 사항](KNOWN_ISSUES.md) · [변경 이력](CHANGELOG.md).
+
+현재는 검증 후보입니다. 아래 기존 문서는 과거 이력입니다.
+
+---
+
 > **FIX01 노트북 Flutter 컴파일 오류 수정**: 먼저 `00_READ_FIRST_FIX01.txt`를 열어보세요. 상세 내용은 `FIX01_변경사항.md`.
 
 ## BUILD120 노트북 서명안전 별도 검증 모드
@@ -162,3 +173,6 @@ BUILD71: MAKE_APK.bat writes command output to BUILD_LOG.txt. On failure, send B
 ## BUILD99 전기공종 확장
 
 전동기·인버터·전력/제어케이블·전선관·트레이 내역 입력, 자재할증·철거·단말 별도 물량, 배전반+기타 전기 통합 10시트 Excel 검토용 출력 기능을 추가했습니다. 상세: `README_BUILD99_ELECTRICAL_WORKS.md`. 본 빌드는 Flutter 실행·기기 테스트 전 단계입니다.
+
+# BUILD146 안내
+최신 소스 후보 0.9.6+146. 기계 출력 양식 고정, 전기·건축 데이터 연결. [검증 및 제한사항](README_BUILD146_FORMAT_LOCK.md).

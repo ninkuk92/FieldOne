@@ -12,3 +12,13 @@ BUILD_START_DIAG.txt
 
 # Keep pubspec.lock for identical dependency resolution across PCs.
 !pubspec.lock
+
+# Local signing material and generated binaries; never commit these.
+*.jks
+*.keystore
+**/key.properties
+*.apk
+*.aab
+BUILD*_BUILD_LOG.txt
+BUILD*_RESULT.txt
+__pycache__/

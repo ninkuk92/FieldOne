@@ -1,0 +1,6 @@
+BUILD145 offline verification
+6/6 legacy gates, 16/16 collaboration assertions, 26/26 updater assertions/fixtures, 15/15 CI assertions passed.
+113 protected lib/android/assets/test files identical to BUILD144; main.dart and pubspec.yaml version string only; lockfile identical.
+Both workflow YAML files and embedded Bash syntax parsed.
+Flutter SDK unavailable, no actual analyze/test/APK/remote CI or device run.
+GitHub main still 0.9.6+141 at read-only check; no upload or release.

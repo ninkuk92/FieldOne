@@ -1,3 +1,4 @@
+import '../krc_excel_standard.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,9 +13,10 @@ import '../price_catalog.dart';
 /// It preserves original machine-project JSON and existing electrical drafts.
 class ElectricalPanelPage extends StatefulWidget {
   const ElectricalPanelPage({super.key, required this.projectId,
-    required this.projectTitle});
+    required this.projectTitle,this.projectMeta});
   final String projectId;
   final String projectTitle;
+  final ExcelProjectMeta? projectMeta;
   @override
   State<ElectricalPanelPage> createState() => _ElectricalPanelPageState();
 }
@@ -69,14 +71,14 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
     try {
       final output = await PanelExcelExporter.createLocal(
         projectId: widget.projectId, projectTitle: widget.projectTitle,
-        panels: _panels,
+        panels: _panels, meta: widget.projectMeta,
       );
       if (!mounted) return;
       final doSave = await showDialog<bool>(context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('전기 배전반 검토용 Excel 생성'),
-          content: const Text('10개 시트를 작성했습니다. 미확정 항목과 제경비는 '
-            '확정금액으로 반영하지 않았습니다. 파일을 저장하시겠습니까?'),
+          content: const Text('10개 시트를 작성했습니다. 미확정 항목은 '
+            '공란이며 기계 총괄표 요율은 검토용입니다. 파일을 저장하시겠습니까?'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false),
               child: const Text('나중에')),

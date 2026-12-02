@@ -1,3 +1,4 @@
+import 'panel_rules.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';

@@ -111,12 +111,14 @@ class _DisciplineReportPageState extends State<DisciplineReportPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('복명서를 저장했습니다: ${p.basename(path)}')),
       );
-      await AndroidFileOpener.open(
-        context,
-        filePath: path,
+      final error = await AndroidFileOpener.openWithChooser(
+        path: path,
         mimeType: path.endsWith('.hwpx') ? 'application/hwp+zip' : 'text/plain',
-        chooserTitle: '${widget.disciplineTitle} 복명서 열기',
+        title: '${widget.disciplineTitle} 복명서 열기',
       );
+      if (mounted && error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -131,14 +133,19 @@ class _DisciplineReportPageState extends State<DisciplineReportPage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final file = await _saveTextFile();
-      if (!mounted) return;
-      await AndroidFileOpener.shareAttachments(
-        context,
-        paths: [file.path],
+      final path = widget.onExportCustomFile != null
+          ? await widget.onExportCustomFile!()
+          : (await _saveTextFile()).path;
+      if (!mounted || path == null) return;
+      final error = await AndroidFileOpener.shareAttachments(
+        title: '출장복명서 이메일 전송',
+        paths: [path],
         subject: '[출장복명서] ${widget.projectTitle} (${widget.disciplineTitle})',
         text: '${widget.projectTitle} ${widget.disciplineTitle} 현장조사 출장복명서를 송부합니다.',
       );
+      if (mounted && error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

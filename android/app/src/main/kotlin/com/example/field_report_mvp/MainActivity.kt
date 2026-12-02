@@ -31,10 +31,44 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.Locale
+import android.content.pm.PackageManager
+import android.provider.Settings
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "field_report/file_opener"
+    }
+
+    private fun createUpdateBackup(snapshot: String): File =
+        UpdateBackup.create(File(applicationInfo.dataDir), filesDir, snapshot)
+
+    @Suppress("DEPRECATION")
+    private fun installVerifiedUpdate(apk: File, expectedVersion: Int): String {
+        check(packageName == "com.example.field_report_mvp") { "Test app cannot install stable updates" }
+        val allowed = File(cacheDir, "fieldone_updates").canonicalFile
+        check(apk.canonicalFile.parentFile == allowed && apk.isFile &&
+            apk.name == "FieldOne_BUILD${expectedVersion}_FINAL.apk") { "Invalid APK path" }
+        val flags = PackageManager.GET_SIGNATURES
+        val installed = packageManager.getPackageInfo(packageName, flags)
+        val incoming = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+            ?: error("Invalid APK")
+        fun version(info: android.content.pm.PackageInfo): Long =
+            if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        check(incoming.packageName == packageName && version(incoming) == expectedVersion.toLong() &&
+            version(incoming) > version(installed)) { "Package or version mismatch" }
+        val currentCerts = installed.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+        val incomingCerts = incoming.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+        check(currentCerts.isNotEmpty() && currentCerts == incomingCerts) { "APK signing certificate mismatch" }
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return "permission_required"
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+        startActivity(Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        })
+        return "installer_opened"
     }
 
     private data class OpenTarget(
@@ -162,10 +196,44 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(mapOf(
                         "versionCode" to build,
-                        "versionName" to (info.versionName ?: "")
+                        "versionName" to (info.versionName ?: ""),
+                        "packageName" to packageName
                     ))
                 } catch (error: Exception) {
                     result.error("APP_VERSION_FAILED", error.message, null)
+                }
+                return@setMethodCallHandler
+            }
+            if (call.method == "backupBeforeUpdate") {
+                val snapshot = call.argument<String>("preferencesJson")
+                if (snapshot.isNullOrEmpty()) {
+                    result.error("BACKUP_FAILED", "Missing survey snapshot", null)
+                    return@setMethodCallHandler
+                }
+                Thread {
+                    try {
+                        val backup = createUpdateBackup(snapshot)
+                        runOnUiThread { result.success(backup.absolutePath) }
+                    } catch (e: Exception) {
+                        runOnUiThread { result.error("BACKUP_FAILED", e.message, null) }
+                    }
+                }.start()
+                return@setMethodCallHandler
+            }
+            if (call.method == "latestUpdateBackup") {
+                val latest = File(filesDir, "fieldone_update_backups").listFiles()
+                    ?.filter { it.isFile && it.name.startsWith("backup-") && it.extension == "zip" }
+                    ?.maxByOrNull { it.lastModified() }
+                result.success(latest?.absolutePath)
+                return@setMethodCallHandler
+            }
+            if (call.method == "installUpdate") {
+                try {
+                    val path = call.argument<String>("path") ?: error("Missing APK")
+                    val version = call.argument<Int>("versionCode") ?: error("Missing version")
+                    result.success(installVerifiedUpdate(File(path), version))
+                } catch (e: Exception) {
+                    result.error("INSTALL_FAILED", e.message, null)
                 }
                 return@setMethodCallHandler
             }
