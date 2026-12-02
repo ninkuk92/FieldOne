@@ -57,7 +57,8 @@ android {
     buildTypes {
         getByName("debug") {
             // Separate app/data namespace avoids INSTALL_FAILED_UPDATE_INCOMPATIBLE.
-            applicationIdSuffix = ".notebooktest"
+            // Install alongside BUILD135, whose CI debug signing key differs.
+            applicationIdSuffix = ".notebooktest140"
             versionNameSuffix = "-notebooktest"
             signingConfig = signingConfigs.getByName("debug")
         }
