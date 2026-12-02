@@ -6,6 +6,7 @@ import 'building_models.dart';
 import 'building_rules.dart';
 import 'building_cost.dart';
 import 'building_cost_input.dart';
+import '../krc_excel_standard.dart';
 import 'building_excel.dart';
 import 'building_price_match.dart';
 import '../price_catalog.dart';
@@ -14,8 +15,9 @@ import '../price_catalog.dart';
 /// records. This screen does not infer any certified costs or labor factors.
 class BuildingSurveyPage extends StatefulWidget {
   const BuildingSurveyPage({super.key,required this.projectId,
-    required this.projectTitle});
+    required this.projectTitle,this.projectMeta});
   final String projectId,projectTitle;
+  final ExcelProjectMeta? projectMeta;
   @override
   State<BuildingSurveyPage> createState()=>_BuildingSurveyPageState();
 }
@@ -450,7 +452,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     try{
       final output=await BuildingExcelExporter.createLocal(
         projectId:widget.projectId,projectTitle:widget.projectTitle,
-        surveys:_items);
+        surveys:_items,meta:widget.projectMeta);
       if(!mounted)return;
       final save=await showDialog<bool>(context:context,
         builder:(ctx)=>AlertDialog(title:const Text('건축 Excel 10시트 생성'),

@@ -4,8 +4,6 @@ import 'package:field_report_mvp/review/review_engine.dart';
 import 'package:field_report_mvp/review/project_backup.dart';
 import 'package:field_report_mvp/survey_location_map.dart';
 import 'package:field_report_mvp/building/building_models.dart';
-import 'package:field_report_mvp/electrical/panel_models.dart';
-import 'package:field_report_mvp/electrical/work_models.dart';
 import 'package:field_report_mvp/electrical/electrical_models.dart';
 
 void main(){

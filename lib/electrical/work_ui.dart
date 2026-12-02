@@ -1,6 +1,7 @@
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../krc_excel_standard.dart';
 import '../price_catalog.dart';
 import 'electrical_catalog.dart';
 import 'electrical_integrated_excel.dart';
@@ -166,7 +167,18 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
     if(await _save(next))_msg('전기 시공공종 저장. 금액 미확정 행은 검토 대상으로 표시됩니다.');
   }
 
+  Future<void> _editExpenseLine(ElectricalWorkRecord work,String stage) async {
+    final info=workExpenseStages[stage]!;
+    final existing=work.lines.cast<WorkCostLine?>().firstWhere(
+      (l)=>l?.stage==stage&&l?.category=='expense',orElse:()=>null);
+    final target=existing??WorkCostLine(id:'expense_$stage',stage:stage,
+      category:'expense',label:info.label,unit:info.unit);
+    await _editPrice(work,target);
+  }
+
   Future<void> _editPrice(ElectricalWorkRecord work,WorkCostLine line) async {
+    final isExpense=workExpenseStages.containsKey(line.stage)&&line.category=='expense';
+    final manualQty=TextEditingController(text:line.manualQuantity?.toString()??'1');
     final direct=TextEditingController(text:line.unitPrice?.toString()??'');
     final coef=TextEditingController(text:line.laborCoefficient?.toString()??'');
     final wage=TextEditingController(text:line.laborWage?.toString()??'');
@@ -180,11 +192,14 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
         content:SizedBox(width:360,child:SingleChildScrollView(child:Column(
           mainAxisSize:MainAxisSize.min,children:[
             Text('${work.specification} · ${line.unit}당',style:const TextStyle(fontSize:12)),
-            if(line.category=='labor')DropdownButtonFormField<String>(value:mode,
+            if(line.category=='labor')DropdownButtonFormField<String>(initialValue:mode,
               decoration:const InputDecoration(labelText:'노무비 산정 방식'),
               items:const [DropdownMenuItem(value:'direct',child:Text('원/단위 일위대가 입력')),
                 DropdownMenuItem(value:'factor',child:Text('품셈계수 × 노임'))],
               onChanged:(v){if(v!=null)refresh(()=>mode=v);}),
+            if(isExpense)TextField(controller:manualQty,
+              keyboardType:const TextInputType.numberWithOptions(decimal:true),
+              decoration:InputDecoration(labelText:'실측 수량 (${line.unit})')),
             if(mode=='direct')TextField(controller:direct,
               keyboardType:const TextInputType.numberWithOptions(decimal:true),
               decoration:const InputDecoration(labelText:'적용단가 (원/단위)')),
@@ -205,24 +220,30 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
           FilledButton(onPressed:(){
             double? parse(TextEditingController c)=>c.text.trim().isEmpty
               ?null:double.tryParse(c.text.trim());
+            final mq=isExpense?parse(manualQty):null;
             final p=mode=='direct'?parse(direct):null;
             final c=mode=='factor'?parse(coef):null;
             final w=mode=='factor'?parse(wage):null;
+            if(isExpense&&(mq==null||!mq.isFinite||mq<=0)) {
+              refresh(()=>error='부대품 실측 수량은 양수여야 합니다.');return;
+            }
             if((mode=='direct'&&direct.text.trim().isNotEmpty&&(p==null||!p.isFinite||p<=0))||
               (mode=='factor'&&((coef.text.trim().isNotEmpty&&(c==null||!c.isFinite||c<=0))||
                 (wage.text.trim().isNotEmpty&&(w==null||!w.isFinite||w<=0))))) {
               refresh(()=>error='입력된 단가와 품셈계수는 양수여야 합니다.');return;
             }
             Navigator.pop(ctx,line.withPricing(unitPrice:p,laborCoefficient:c,
-              laborWage:w,source:source.text.trim(),note:note.text.trim()));
+              laborWage:w,manualQuantity:mq,source:source.text.trim(),note:note.text.trim()));
           },child:const Text('저장'))],
       )));
     Future<void>.delayed(const Duration(milliseconds:400), () {
-      direct.dispose();coef.dispose();wage.dispose();source.dispose();note.dispose();
+      manualQty.dispose();direct.dispose();coef.dispose();wage.dispose();source.dispose();note.dispose();
     });
     if(next==null||!mounted)return;
     await _save([for(final w in _works)if(w.id==work.id)
-      w.withLines([for(final l in w.lines)if(l.id==line.id)next else l]) else w]);
+      w.withLines(w.lines.any((l)=>l.id==line.id)
+        ?[for(final l in w.lines)if(l.id==line.id)next else l]
+        :[...w.lines,next]) else w]);
   }
 
   Future<void> _selectMaterialPrice(ElectricalWorkRecord work,WorkCostLine line) async {
@@ -313,6 +334,19 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
               ]),
               onTap:_locked?null:()=>_editPrice(work,row.line),
             ),
+            Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
+              child:Wrap(spacing:4,runSpacing:2,children:[
+                for(final row in result.rows)
+                  OutlinedButton(
+                    onPressed:_locked?null:()=>row.line.category=='material'
+                      ?_selectMaterialPrice(work,row.line)
+                      :_editPrice(work,row.line),
+                    child:Text('${row.line.label} 단가')),
+                for(final entry in workExpenseStages.entries)
+                  OutlinedButton(
+                    onPressed:_locked?null:()=>_editExpenseLine(work,entry.key),
+                    child:Text('${entry.value.label} ${work.lines.any((x)=>x.stage==entry.key&&x.category=='expense')?'수정':'추가'}')),
+              ])),
           ],
         ));
       }),
@@ -325,8 +359,9 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
 /// BUILD96 measurement-only notebook to prevent duplicate priced quantities.
 class ElectricalIntegratedExportButton extends StatefulWidget {
   const ElectricalIntegratedExportButton({super.key,required this.projectId,
-    required this.projectTitle});
+    required this.projectTitle,this.projectMeta});
   final String projectId,projectTitle;
+  final ExcelProjectMeta? projectMeta;
   @override
   State<ElectricalIntegratedExportButton> createState()=>_ElectricalIntegratedExportButtonState();
 }
@@ -348,7 +383,7 @@ class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedE
       if(panels.isEmpty&&works.isEmpty){_toast('배전반 또는 시공공종을 먼저 등록해 주세요.');return;}
       final output=await ElectricalIntegratedExcel.createLocal(
         projectId:widget.projectId,projectTitle:widget.projectTitle,
-        panels:panels,works:works);
+        panels:panels,works:works,meta:widget.projectMeta);
       if(!mounted)return;
       final shouldSave=await showDialog<bool>(context:context,
         builder:(ctx)=>AlertDialog(title:const Text('전기 통합 Excel 생성'),

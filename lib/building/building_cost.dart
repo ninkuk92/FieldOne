@@ -92,7 +92,7 @@ BuildingEstimate calculateBuildingEstimate(BuildingSurveyItem item){
           problem='자재명·자재단위·소비계수·할증률·자재단가 검토 필요';
         }else{
           // quantity is the work quantity. Resource units are NOT work units.
-          resourceQty=_calculationPrecision(quantity!*consumption*(1+allowance/100));
+          resourceQty=_calculationPrecision(quantity*consumption*(1+allowance/100));
           rate=_calculationPrecision(consumption*(1+allowance/100)*resourceRate);
           if(!resourceQty.isFinite||!rate.isFinite||resourceQty<=0){
             problem='자재 실소요량 계산 범위 초과';

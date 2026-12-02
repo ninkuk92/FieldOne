@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:excel/excel.dart' as xls;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../krc_excel_standard.dart';
 import 'panel_catalog.dart';
 import 'panel_excel_exporter.dart';
 import 'panel_models.dart';
@@ -57,7 +58,8 @@ class ElectricalIntegratedExcel {
 
   static Uint8List build({required String projectId,required String projectTitle,
     required List<ElectricalPanelRecord> panels,
-    required List<ElectricalWorkRecord> works}) {
+    required List<ElectricalWorkRecord> works,
+    ExcelProjectMeta? meta}) {
     final all=<_UnifiedRow>[];
     final issues=<String>[];
     final ids=<String>{};
@@ -102,53 +104,75 @@ class ElectricalIntegratedExcel {
     final book=xls.Excel.createExcel();
     book.rename('Sheet1',sheets.first);
     for(final name in sheets.skip(1)) {book[name];}
+    final effectiveMeta=meta??ExcelProjectMeta(projectId:projectId,projectTitle:projectTitle);
     final cover=book['표지'];
-    cover.setColumnWidth(0,30);cover.setColumnWidth(1,70);
-    _put(cover,1,0,'전기공사 설계내역서 — 통합 검토본');
-    _put(cover,3,0,'사업명');_put(cover,3,1,projectTitle);
-    _put(cover,4,0,'프로젝트 ID');_put(cover,4,1,projectId);
-    _put(cover,5,0,'배전반 조사');_put(cover,5,1,panels.length);
-    _put(cover,6,0,'기타 전기 설치·포설 조사');_put(cover,6,1,works.length);
-    _put(cover,7,0,'검토 미완료');_put(cover,7,1,unresolved);
-    _put(cover,8,0,'확정공사비');_put(cover,8,1,'미산출 (제경비/VAT 및 미매칭 확인 필요)');
-    _put(cover,10,0,'중복 방지');_put(cover,10,1,'배전반 구성품 내역과 기타 전기공종은 별도 식별자로 합산. 기존 전기 조사 초안은 제외.');
-    final overview=book['사업개요'];_label(overview,'사업개요');
-    _header(overview,['ID','설비·공종','분야','작업 범위','규격/전압','위치','실측수량','단위']);
-    var offset=3;
-    for(final panel in panels) {
-      final fields=<Object?>['panel:${panel.id}',panel.name,
-        panelTypeLabels[panel.panelType]??'배전반',panel.action=='full'?'전체교체':'부분교체',
-        panel.voltage,panel.location,'','면'];
-      for(var i=0;i<fields.length;i++){_put(overview,offset,i,fields[i]);}offset++;
-    }
-    for(final work in works) {
-      final fields=<Object?>['work:${work.id}',work.name,workKinds[work.kindId]??work.kindId,
-        workActions[work.action]??work.action,work.specification,work.location,
-        work.physicalQuantity,workUnits[work.kindId]??''];
-      for(var i=0;i<fields.length;i++){_put(overview,offset,i,fields[i]);}offset++;
-    }
-    final detail=book['순공사비'];_label(detail,'순공사비');
-    _header(detail,['설비 ID','설비명','분야','비용구분','자재·작업명','규격','단위','수량','단가(원)','금액(원)','산출상태','근거','행ID']);
+    KrcExcelStandard.buildCover(cover,effectiveMeta,fallbackTitleSuffix:'전기공사');
+
+    final overview=book['사업개요'];
+    final overviewItems=<ExcelOverviewItem>[
+      for(final panel in panels)
+        ExcelOverviewItem(
+          category:panelTypeLabels[panel.panelType]??'배전반',
+          facilityName:panel.name,
+          location:panel.location,
+          specification:panel.voltage,
+          quantity:1,
+          repairContent:panel.action=='full'?'전체교체':'부분교체',
+        ),
+      for(final work in works)
+        ExcelOverviewItem(
+          category:workKinds[work.kindId]??work.kindId,
+          facilityName:work.name,
+          location:work.location,
+          specification:work.specification,
+          quantity:work.physicalQuantity,
+          repairContent:workActions[work.action]??work.action,
+          note:workUnits[work.kindId]??'식',
+        ),
+    ];
+    KrcExcelStandard.buildOverview(
+      overview,
+      effectiveMeta,
+      overviewItems,
+      unitBasisLabel:'2026 전기 표준품셈 · 사용자 입력 근거',
+      materialBasisLabel:'2026 설계단가 · 배전반/케이블 단가',
+      laborBasisLabel:'2026 시중노임 · 전기공종 일위대가',
+    );
+    final detail=book['순공사비'];_label(detail,'순공사비 (재료비·노무비·경비 분리)');
+    _header(detail,['설비 ID','설비명','분야','비용구분','자재·작업명','규격','단위','수량','단가(원)','금액(원)','산출상태','근거','행ID','재료비(원)','노무비(원)','경비(원)']);
     for(var i=0;i<all.length;i++) {
       final r=all[i];final dst=i+3;
-      final fields=<Object?>[r.sourceId,r.equipment,r.field,r.category,
+      final catKr=r.category=='material'?'재료비':(r.category=='labor'?'노무비':'경비');
+      final fields=<Object?>[r.sourceId,r.equipment,r.field,catKr,
         r.label,r.spec,r.unit,r.quantity,r.status=='산출 가능'?r.rate:null,
-        null,r.status,r.source,r.lineId];
+        null,r.status,r.source,r.lineId,null,null,null];
       for(var c=0;c<fields.length;c++){_put(detail,dst,c,fields[c]);}
-      if(r.status=='산출 가능')_formula(detail,dst,9,'H${dst+1}*I${dst+1}');
+      if(r.status=='산출 가능'){
+        final er=dst+1;
+        _formula(detail,dst,9,'H$er*I$er');
+        _formula(detail,dst,13,'IF(D$er="재료비",J$er,0)');
+        _formula(detail,dst,14,'IF(D$er="노무비",J$er,0)');
+        _formula(detail,dst,15,'IF(D$er="경비",J$er,0)');
+      }
     }
-    final summary=book['총괄표'];_label(summary,'총괄표');
-    _header(summary,['구분','입력 근거 기준 잠정 부분합계(원)','비고']);
-    for(var i=0;i<3;i++){
-      final cat=['material','labor','expense'][i];
-      _put(summary,i+3,0,['재료비','노무비','경비'][i]);
-      _formula(summary,i+3,1,all.isEmpty?'0':
-        "SUMIF('순공사비'!D4:D${all.length+3},\"$cat\",'순공사비'!J4:J${all.length+3})");
-    }
-    _put(summary,6,0,'잠정 직접공사비');_formula(summary,6,1,'SUM(B4:B6)');
-    _put(summary,7,0,'미확정 및 검토 사유 수');_put(summary,7,1,unresolved);
-    _put(summary,8,0,'산출엔진 검산액');_put(summary,8,1,subtotal);
-    _put(summary,9,0,'확정 총공사비');_put(summary,9,2,'미산출 · 제경비·VAT 및 누락항목 검토 후 별도 확정');
+    final summary=book['총괄표'];
+    KrcExcelStandard.buildSummary(
+      summary,
+      projectTitle:effectiveMeta.projectTitle,
+      tradeColumnTitle:'전기공사',
+      directCostSheetName:'순공사비',
+      categoryColumn:'D',
+      amountColumn:'J',
+      firstDirectRow:4,
+      lastDirectRow:all.length+3,
+      materialKey:'재료비',
+      laborKey:'노무비',
+      expenseKey:'경비',
+      hasDirectRows:all.isNotEmpty,
+      footerWarning:unresolved>0
+        ?'※ 전기 검토 미완료 $unresolved건 (잠정 직접비 검산 ${subtotal.toStringAsFixed(0)}원). 미확정 단가 보완 후 최종 확정하세요.'
+        :'',
+    );
     final unit=book['일위대가'];_label(unit,'일위대가');
     _header(unit,['설비명','작업명','규격','단위','시공수량','노무계수(인/단위)','노임(원/인)','직접일위대가','적용단가','검토상태']);
     final basis=book['일위대가산출근거'];_label(basis,'일위대가산출근거');
@@ -200,11 +224,6 @@ class ElectricalIntegratedExcel {
       for(var j=0;j<fields.length;j++)_put(quote,ix,j,fields[j]);
       ix++;
     }
-    // Show non-line project-wide review warnings without inventing an 11th tab.
-    if(issues.isNotEmpty) {
-      _put(cover,12,0,'검토 경고');
-      for(var i=0;i<issues.length;i++)_put(cover,13+i,1,issues[i]);
-    }
     book.setDefaultSheet('표지');
     final bytes=book.save();
     if(bytes==null||bytes.isEmpty)throw StateError('통합 전기 Excel 생성 실패');
@@ -218,8 +237,8 @@ class ElectricalIntegratedExcel {
 
   static Future<PanelExcelOutput> createLocal({required String projectId,
     required String projectTitle,required List<ElectricalPanelRecord> panels,
-    required List<ElectricalWorkRecord> works}) async {
-    final bytes=build(projectId:projectId,projectTitle:projectTitle,panels:panels,works:works);
+    required List<ElectricalWorkRecord> works,ExcelProjectMeta? meta}) async {
+    final bytes=build(projectId:projectId,projectTitle:projectTitle,panels:panels,works:works,meta:meta);
     final folder=Directory(p.join((await getApplicationDocumentsDirectory()).path,
       'generated_electrical_xlsx'));
     await folder.create(recursive:true);

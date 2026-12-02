@@ -1,6 +1,5 @@
 import 'package:excel/excel.dart' as xls;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:field_report_mvp/building/building_catalog.dart';
 import 'package:field_report_mvp/building/building_models.dart';
 import 'package:field_report_mvp/building/building_cost.dart';
 import 'package:field_report_mvp/building/building_cost_input.dart';

@@ -112,7 +112,7 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
           title: const Text('배전반 조사 추가'),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              DropdownButtonFormField<String>(value: type,
+              DropdownButtonFormField<String>(initialValue: type,
                 decoration: const InputDecoration(labelText: '반 분류'),
                 items: panelTypeLabels.entries.map((e) => DropdownMenuItem(
                   value: e.key, child: Text(e.value))).toList(),
@@ -123,7 +123,7 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
                 labelText: '정격전압·용량 / 실제 제원')),
               TextField(controller: location, decoration: const InputDecoration(
                 labelText: '설치 위치')),
-              DropdownButtonFormField<String>(value: action,
+              DropdownButtonFormField<String>(initialValue: action,
                 decoration: const InputDecoration(labelText: '작업 범위'),
                 items: const <DropdownMenuItem<String>>[
                   DropdownMenuItem(value: 'full', child: Text('전체 교체')),
@@ -260,7 +260,7 @@ class _ElectricalPanelEditorState extends State<_ElectricalPanelEditor> {
     final choice = await showDialog<String>(context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
         title: const Text('내역 구성품·작업 추가'),
-        content: DropdownButtonFormField<String>(value: selected, isExpanded: true,
+        content: DropdownButtonFormField<String>(initialValue: selected, isExpanded: true,
           items: panelComponentCatalog.map((c) => DropdownMenuItem(
             value: c.id, child: Text('${c.label} (${c.unit})',
               overflow: TextOverflow.ellipsis))).toList(),

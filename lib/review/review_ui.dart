@@ -192,7 +192,7 @@ class _ProjectReviewPageState extends State<ProjectReviewPage>{
               icon:const Icon(Icons.table_chart),label:const Text('검토목록 CSV')),
           ]),
           const SizedBox(height:12),
-          DropdownButtonFormField<String>(value:_filter,
+          DropdownButtonFormField<String>(initialValue:_filter,
             decoration:const InputDecoration(labelText:'검토분야'),
             items:trades.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
             onChanged:(v)=>setState(()=>_filter=v??'전체')),
