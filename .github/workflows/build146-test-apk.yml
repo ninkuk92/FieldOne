@@ -1,0 +1,38 @@
+name: BUILD146 requested test APK
+on:
+  push:
+    branches: [ai/chatgpt/build146-test-apk]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.8'
+          cache: true
+      - run: |
+          python3 VALIDATE_SOURCE_6_PASSES.py
+          python3 scripts/check_collaboration.py
+          python3 scripts/check_update.py
+          python3 scripts/check_ci.py
+          chmod +x android/gradlew
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub
+          flutter build apk --debug --no-pub
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FieldOne-BUILD146-test-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
