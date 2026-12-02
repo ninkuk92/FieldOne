@@ -2,6 +2,8 @@ package com.example.field_report_mvp
 
 import android.app.AlertDialog
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
@@ -15,7 +17,9 @@ import android.content.Intent
 import android.net.Uri
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -63,20 +67,79 @@ class MainActivity : FlutterActivity() {
                     result.error("BAD_RECT", "캡처 영역이 화면을 벗어났습니다.", null)
                     return@setMethodCallHandler
                 }
+                fun findWebView(view: View): WebView? {
+                    if (view is WebView && view.width > 0 && view.height > 0) return view
+                    if (view is ViewGroup) {
+                        for (i in 0 until view.childCount) {
+                            val found = findWebView(view.getChildAt(i))
+                            if (found != null) return found
+                        }
+                    }
+                    return null
+                }
+                fun isMostlyBlack(bmp: Bitmap): Boolean {
+                    val stepX = maxOf(1, bmp.width / 8)
+                    val stepY = maxOf(1, bmp.height / 8)
+                    var nonBlack = 0
+                    var px = stepX / 2
+                    while (px < bmp.width) {
+                        var py = stepY / 2
+                        while (py < bmp.height) {
+                            val c = bmp.getPixel(px, py)
+                            if (Color.red(c) > 8 || Color.green(c) > 8 || Color.blue(c) > 8) {
+                                nonBlack++
+                                if (nonBlack >= 3) return false
+                            }
+                            py += stepY
+                        }
+                        px += stepX
+                    }
+                    return true
+                }
+                fun captureWebViewFallback(): ByteArray? {
+                    val webView = findWebView(decor) ?: return null
+                    val w = webView.width
+                    val h = webView.height
+                    if (w < 50 || h < 50) return null
+                    val fb = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    return try {
+                        val canvas = Canvas(fb)
+                        webView.draw(canvas)
+                        val out = ByteArrayOutputStream()
+                        fb.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        out.toByteArray()
+                    } finally {
+                        fb.recycle()
+                    }
+                }
                 val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                 PixelCopy.request(window, Rect(x, y, x + width, y + height), bitmap,
                     { code ->
                         if (code == PixelCopy.SUCCESS) {
                             try {
-                                val out = ByteArrayOutputStream()
-                                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                                result.success(out.toByteArray())
+                                val bytes = if (isMostlyBlack(bitmap)) {
+                                    captureWebViewFallback() ?: run {
+                                        val out = ByteArrayOutputStream()
+                                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                        out.toByteArray()
+                                    }
+                                } else {
+                                    val out = ByteArrayOutputStream()
+                                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                    out.toByteArray()
+                                }
+                                result.success(bytes)
                             } catch (e: Exception) {
                                 result.error("ENCODE_FAILED", e.message, null)
                             } finally { bitmap.recycle() }
                         } else {
                             bitmap.recycle()
-                            result.error("PIXEL_COPY_FAILED", "PixelCopy result: $code", null)
+                            val fallbackBytes = captureWebViewFallback()
+                            if (fallbackBytes != null) {
+                                result.success(fallbackBytes)
+                            } else {
+                                result.error("PIXEL_COPY_FAILED", "PixelCopy result: $code", null)
+                            }
                         }
                     }, Handler(Looper.getMainLooper()))
             } catch (e: Exception) {

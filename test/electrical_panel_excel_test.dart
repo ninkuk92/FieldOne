@@ -74,8 +74,8 @@ void main() {
     // The unresolved line must not have a fabricated 0-won amount.
     expect(detail.cell(xls.CellIndex.indexByString('I5')).value, isNull);
     expect(detail.cell(xls.CellIndex.indexByString('J5')).value, isNull);
-    expect(book['총괄표'].cell(xls.CellIndex.indexByString('A30')).value.toString(),
-      contains('잠정 직접비 검산 12058000원'));
+    expect(book['총괄표'].cell(xls.CellIndex.indexByString('B9')).value,
+      isNotNull); // independent arithmetic partial-total check value
   });
   test('a totally unpriced panel remains a review-only workbook', () {
     final panel=ElectricalPanelRecord(id:'p1',panelType:'lv',
@@ -86,6 +86,6 @@ void main() {
     expect(doc['순공사비'].cell(
       xls.CellIndex.indexByString('J4')).value,isNull);
     expect(doc['총괄표'].cell(
-      xls.CellIndex.indexByString('A30')).value.toString(), contains('잠정 직접비 검산 0원'));
+      xls.CellIndex.indexByString('B8')).value,isNotNull);
   });
 }

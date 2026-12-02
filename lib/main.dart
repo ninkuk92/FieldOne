@@ -18,7 +18,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
 
 import 'cover_template_logo_asset.dart';
+import 'catalog_search_dialog.dart';
+import 'discipline_report.dart';
+import 'estimate_preview_page.dart';
 import 'krc_excel_standard.dart';
+import 'reference_docs_page.dart';
 import 'facility_catalog.dart';
 import 'facility_logic.dart';
 import 'facility_selection_fields.dart';
@@ -9573,14 +9577,35 @@ class _ProjectListPageState extends State<ProjectListPage>
   }
 
   Future<void> _openUpdatePage() async {
-    try {
-      await FieldOneUpdateService.openUpdatePage();
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('업데이트 페이지를 열지 못했습니다. 인터넷 연결을 확인하세요.'),
-      ));
-    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('앱 업데이트 · APK 안내'),
+        content: const Text(
+          '현재 버전: 0.9.6+141
+
+'
+          '웹 업데이트 서버(/fieldone-updates/)가 아직 배포되지 않았거나 연결할 수 없습니다.
+'
+          '최신 테스트 APK는 GitHub Actions Artifacts에서, 정식 업데이트 APK는 PC의 01_FINAL_UPDATE_APK_BUILD.cmd로 설치하실 수 있습니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('닫기'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await FieldOneUpdateService.openUpdatePage();
+              } catch (_) {}
+            },
+            child: const Text('업데이트 주소 열기'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _checkUpdates({required bool silent}) async {
@@ -9702,6 +9727,7 @@ class _ProjectListPageState extends State<ProjectListPage>
         label: const Text('새 출장'),
       ),
       body: Column(children: [
+        _buildUpdateEntry(),
         Expanded(child: loading
           ? const Center(child: CircularProgressIndicator())
           : loadError != null
@@ -9727,7 +9753,7 @@ class _ProjectListPageState extends State<ProjectListPage>
           : projects.isEmpty
           ? const Center(child: Text('새 출장을 만들어 현장조사를 시작하세요.'))
           : ListView.separated(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 92),
               itemCount: projects.length,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
@@ -9777,8 +9803,10 @@ class _ProjectListPageState extends State<ProjectListPage>
               },
             ),
         ),
-        _buildWebEntry(context),
-        _buildUpdateEntry(),
+        Padding(
+          padding: const EdgeInsets.only(right: 140),
+          child: _buildWebEntry(context),
+        ),
       ]),
     );
   }
@@ -10789,57 +10817,158 @@ class _ProjectPageState extends State<ProjectPage> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _openSurveySection('other'),
               ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: const Text('양배수장 · 수문 참고자료'),
+                subtitle: const Text('펌프·전동기·밸브·권양기 표준 규격 및 2026 품셈 검색'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ReferenceDocsPage(),
+                  ),
+                ),
+              ),
             ]),
           ),
           const SizedBox(height: 12),
           ],
           if (widget.surveyOnly) ..._surveySectionWidgets(),
           if (!widget.surveyOnly) ...[
-          const SizedBox(height: 18),
-          Text('출장보고 및 설계내역', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Row(children: [
-            Expanded(child: FilledButton.icon(
-              onPressed: () => _showReport(context, p),
-              icon: const Icon(Icons.description),
-              label: const Text('출장복명서'),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton.tonalIcon(
-              onPressed: _openAutoEstimate,
-              icon: const Icon(Icons.receipt_long),
-              label: const Text('기계 내역서 편집'),
-            )),
-          ]),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: exportHwpx,
-            icon: const Icon(Icons.download),
-            label: Text('기존 조사 출장복명서 저장 (${p.reportTemplateId}, .hwpx)'),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: exportExcel,
-            icon: const Icon(Icons.table_view),
-            label: const Text('기계·기타 조사 Excel 생성 (.xlsx)'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _emailSavedDocuments,
-            icon: const Icon(Icons.email_outlined),
-            label: const Text('이메일 보내기 (저장된 복명서·Excel)'),
-          ),
-          const SizedBox(height: 5),
-          const Text('전기·건축 공종 내역서는 각 조사 화면에서 별도 생성합니다. 자동 통합 금액은 검증 전입니다.',
-            style: TextStyle(fontSize: 12, color: Colors.deepOrange)),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.push<void>(context,
-              MaterialPageRoute<void>(builder: (_) => ProjectReviewPage(
-                projectId: p.id, projectTitle: p.title,
-              ))),
-            icon: const Icon(Icons.fact_check_outlined),
-            label: const Text('통합 검토센터 · 백업'),
+          const SizedBox(height: 16),
+          Card(
+            color: const Color(0xFFF6F9FC),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('출장복명서 및 내역서 작업', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '① 조사 입력 → ② 개별 복명서 미리보기·저장·이메일 → ③ 내역서 편집·미리보기·Excel',
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        final rows = <DisciplineReportRow>[
+                          for (final s in p.sites)
+                            DisciplineReportRow(
+                              indexLabel: s.locationNo,
+                              facility: s.facilityName.trim().isEmpty
+                                  ? s.effectiveEquipmentItem
+                                  : s.facilityName,
+                              location: s.address,
+                              spec: s.reportSpecification,
+                              condition: s.condition,
+                              actionPlan: s.actionPlan,
+                              memo: s.repairOpinion,
+                            ),
+                        ];
+                        Navigator.push<void>(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => DisciplineReportPage(
+                              disciplineTitle: '기계·기타 통합',
+                              projectId: p.id,
+                              projectTitle: p.title,
+                              meta: ExcelProjectMeta(
+                                projectId: p.id,
+                                projectTitle: p.title,
+                                coverTitle: p.estimateCoverTitle,
+                                area: p.area,
+                                purpose: p.purpose,
+                                reporter: p.reporter,
+                                branchName: p.branchName,
+                                tripDate: p.tripDate,
+                              ),
+                              rows: rows,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.description_outlined),
+                      label: const Text('복명서 미리보기'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: exportHwpx,
+                      icon: const Icon(Icons.download),
+                      label: Text('HWPX 저장 (${p.reportTemplateId})'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openAutoEstimate,
+                      icon: const Icon(Icons.receipt_long),
+                      label: const Text('기계 내역서 편집'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        final lines = <EstimatePreviewLine>[
+                          for (final it in EstimateService.ordered(p))
+                            EstimatePreviewLine(
+                              name: it.name,
+                              spec: it.spec,
+                              unit: it.unit,
+                              quantity: it.quantity,
+                              unitPrice: it.effectiveUnitPrice,
+                              categoryLabel: it.category.contains('노무')
+                                  ? '노무비'
+                                  : (it.category.contains('경비') ||
+                                          it.category.contains('부대')
+                                      ? '경비'
+                                      : '재료비'),
+                              amount: it.amount,
+                              status: '산출 가능',
+                            ),
+                        ];
+                        Navigator.push<void>(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => EstimatePreviewPage(
+                              disciplineTitle: '기계공사',
+                              meta: ExcelProjectMeta(
+                                projectId: p.id,
+                                projectTitle: p.title,
+                                coverTitle: p.estimateCoverTitle,
+                                area: p.area,
+                                purpose: p.purpose,
+                                reporter: p.reporter,
+                                branchName: p.branchName,
+                                tripDate: p.tripDate,
+                              ),
+                              lines: lines,
+                              onExportExcel: exportExcel,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.preview_outlined),
+                      label: const Text('내역서 미리보기'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: exportExcel,
+                      icon: const Icon(Icons.table_view),
+                      label: const Text('기계 Excel 출력'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _emailSavedDocuments,
+                      icon: const Icon(Icons.email_outlined),
+                      label: const Text('이메일 보내기'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push<void>(context,
+                        MaterialPageRoute<void>(builder: (_) => ProjectReviewPage(
+                          projectId: p.id, projectTitle: p.title,
+                        ))),
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Text('통합 검토센터'),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
           ),
           ],
           const SizedBox(height: 32),
@@ -14385,6 +14514,23 @@ Future<void> _editSupplementaryItemInProject({
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final picked = await showCatalogQuickSearch(
+                    ctx,
+                    initialQuery: itemName,
+                  );
+                  if (picked == null || !ctx.mounted) return;
+                  final total = picked.total > 0
+                      ? picked.total
+                      : (picked.material + picked.labor + picked.expense);
+                  unit.text = picked.unit.isEmpty ? defaultUnit : picked.unit;
+                  price.text = total.toStringAsFixed(0);
+                  source.text = '${picked.source} / ${picked.code.isEmpty ? picked.name : picked.code}';
+                },
+                icon: const Icon(Icons.search),
+                label: const Text('2026 설계단가·품셈 검색 반영'),
+              ),
               TextField(
                 controller: qty,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),

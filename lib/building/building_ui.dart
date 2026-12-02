@@ -6,6 +6,9 @@ import 'building_models.dart';
 import 'building_rules.dart';
 import 'building_cost.dart';
 import 'building_cost_input.dart';
+import '../catalog_search_dialog.dart';
+import '../discipline_report.dart';
+import '../estimate_preview_page.dart';
 import '../krc_excel_standard.dart';
 import 'building_excel.dart';
 import 'building_price_match.dart';
@@ -338,6 +341,29 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 });
               },
               icon:const Icon(Icons.search),label:const Text('2026 자재단가 후보 검색')),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final picked = await showCatalogQuickSearch(
+                  ctx,
+                  initialQuery: item.specification,
+                );
+                if (picked == null || !ctx.mounted) return;
+                final pickedRate = stage == 'material'
+                    ? (picked.material > 0 ? picked.material : picked.total)
+                    : stage == 'installation' || stage == 'removal'
+                        ? (picked.labor > 0 ? picked.labor : picked.total)
+                        : (picked.expense > 0 ? picked.expense : picked.total);
+                refresh(() {
+                  rate.text = pickedRate.toStringAsFixed(0);
+                  source.text = '${picked.source} / ${picked.name}';
+                  code.text = picked.code.isEmpty ? picked.id : picked.code;
+                  date.text = picked.date;
+                  note.text = picked.spec;
+                });
+              },
+              icon: const Icon(Icons.search),
+              label: const Text('2026 설계단가·품셈 검색 반영'),
+            ),
             if(expense)TextField(controller:units,
               keyboardType:const TextInputType.numberWithOptions(decimal:true),
               decoration:InputDecoration(labelText:'별도 실측 수량 ($unit, 필수)')),
@@ -469,6 +495,72 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     finally{if(mounted)setState(()=>_exporting=false);}
   }
 
+  void _openBuildingReport() {
+    final rows = <DisciplineReportRow>[
+      for (final item in _items)
+        DisciplineReportRow(
+          indexLabel: item.surveyNo.isEmpty ? '기존' : item.surveyNo,
+          facility: item.facility,
+          location: item.position,
+          spec: '${item.specification} (${item.method})',
+          condition: item.defect,
+          actionPlan: '${buildingScopes[item.scope] ?? item.scope} · ${buildingOperations[item.operation] ?? item.operation}',
+          memo: item.memo,
+        ),
+    ];
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DisciplineReportPage(
+          disciplineTitle: '건축분야',
+          projectId: widget.projectId,
+          projectTitle: widget.projectTitle,
+          meta: widget.projectMeta,
+          rows: rows,
+        ),
+      ),
+    );
+  }
+
+  void _openBuildingEstimatePreview() {
+    final previewLines = <EstimatePreviewLine>[];
+    for (final item in _items) {
+      final est = calculateBuildingEstimate(item);
+      for (final row in est.rows) {
+        final catKr = row.category == 'material'
+            ? '재료비'
+            : (row.category == 'labor' ? '노무비' : '경비');
+        previewLines.add(
+          EstimatePreviewLine(
+            name: '${item.facility} · ${row.label}',
+            spec: item.specification,
+            unit: row.unit,
+            quantity: row.quantity,
+            unitPrice: row.priced ? row.unitRate : null,
+            categoryLabel: catKr,
+            amount: row.priced ? row.amount : null,
+            status: row.status,
+          ),
+        );
+      }
+    }
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => EstimatePreviewPage(
+          disciplineTitle: '건축분야',
+          meta: widget.projectMeta ??
+              ExcelProjectMeta(
+                projectId: widget.projectId,
+                projectTitle: widget.projectTitle,
+              ),
+          lines: previewLines,
+          onExportExcel: _exportExcel,
+        ),
+      ),
+    );
+  }
+
   Map<String,List<BuildingSurveyItem>> get _surveyGroups {
     final groups=<String,List<BuildingSurveyItem>>{};
     for(final item in _items) {
@@ -480,23 +572,52 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
 
   @override
   Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('건축 현장조사 · 보수 물량')),
+    appBar:AppBar(
+      title:const Text('건축 현장조사 · 복명 · 내역'),
+      actions:[
+        IconButton(
+          tooltip:'건축 복명서 미리보기',
+          onPressed:_loaded&&!_locked?_openBuildingReport:null,
+          icon:const Icon(Icons.description_outlined),
+        ),
+        TextButton.icon(
+          onPressed:_loaded&&!_locked?()=>_edit():null,
+          icon:const Icon(Icons.add),
+          label:const Text('등록'),
+        ),
+      ],
+    ),
     body:SafeArea(top:false,minimum: const EdgeInsets.only(bottom:72),child:ListView(
       padding:const EdgeInsets.fromLTRB(16,16,16,40),children:[
       Text(widget.projectTitle,style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:8),
-      const Text('건축 보수 범위·손상 위치·실측 치수 조사용입니다. 부분/전체, 개구부 공제, 기존 철거물량은 각각 기록합니다.'),
-      const Text('자재·시공·철거 단가는 출처와 함께 직접 등록합니다. 품셈 원문·2026년 단가 검증 전이므로 검토용입니다.',
-        style:TextStyle(fontSize:12,color:Colors.deepOrange)),
-      const SizedBox(height:12),
-      if(_loaded&&!_locked)OutlinedButton.icon(
-        onPressed:()=>_edit(),icon:const Icon(Icons.add),
-        label:const Text('건축 조사번호·시설·손상부위 등록')),
-      const SizedBox(height:8),
-      if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.icon(
-        onPressed:_exporting?null:_exportExcel,
-        icon:const Icon(Icons.table_view),
-        label:Text(_exporting?'건축 Excel 생성 중…':'건축 분야 Excel 10시트 출력 (검토용)')),
+      Card(
+        color:const Color(0xFFF6F9FC),
+        child:Padding(
+          padding:const EdgeInsets.all(12),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            const Text('① 조사 입력 → ② 건축 개별 복명서 → ③ 내역서 미리보기·Excel',
+              style:TextStyle(fontWeight:FontWeight.w700,fontSize:13)),
+            const SizedBox(height:8),
+            Wrap(spacing:8,runSpacing:6,children:[
+              if(_loaded&&!_locked)OutlinedButton.icon(
+                onPressed:()=>_edit(),icon:const Icon(Icons.add),
+                label:const Text('1. 건축 조사 등록')),
+              if(_loaded&&!_locked)OutlinedButton.icon(
+                onPressed:_openBuildingReport,icon:const Icon(Icons.description_outlined),
+                label:const Text('2. 개별 복명서·이메일')),
+              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.tonalIcon(
+                onPressed:_openBuildingEstimatePreview,
+                icon:const Icon(Icons.preview_outlined),
+                label:const Text('3. 내역서 미리보기')),
+              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.icon(
+                onPressed:_exporting?null:_exportExcel,
+                icon:const Icon(Icons.table_view),
+                label:Text(_exporting?'생성 중…':'Excel 10시트 출력')),
+            ]),
+          ]),
+        ),
+      ),
       const SizedBox(height:12),
       if(!_loaded)const Center(child:CircularProgressIndicator()),
       if(_locked)const Card(child:ListTile(

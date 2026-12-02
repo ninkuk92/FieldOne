@@ -1,3 +1,4 @@
+import '../discipline_report.dart';
 import '../krc_excel_standard.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
@@ -40,7 +41,14 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
   String get _key=>'electrical_draft_v1_${widget.projectId}';
   ElectricalCatalogEntry get _entry=>findElectricalCatalogEntry(_selectedId)!;
   @override
-  void initState(){super.initState();_load();}
+  void initState(){
+    super.initState();
+    final defaultFacility = widget.projectMeta?.area.trim().isNotEmpty == true
+        ? widget.projectMeta!.area.trim()
+        : widget.projectTitle;
+    if (_facility.text.isEmpty) _facility.text = defaultFacility;
+    _load();
+  }
   @override
   void dispose(){
     for(final controller in <TextEditingController>[
@@ -148,14 +156,90 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
     }
     return result;
   }
+  void _openElectricalReport() {
+    final rows = <DisciplineReportRow>[
+      for (final item in _items)
+        DisciplineReportRow(
+          indexLabel: item.surveyNo.isEmpty ? '기존' : item.surveyNo,
+          facility: item.facility.isEmpty ? widget.projectTitle : item.facility,
+          location: item.position,
+          spec: '${item.equipmentName} (${item.specification})',
+          condition: item.condition,
+          actionPlan: item.actionPlan,
+          memo: item.memo,
+        ),
+    ];
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DisciplineReportPage(
+          disciplineTitle: '전기설비',
+          projectId: widget.projectId,
+          projectTitle: widget.projectTitle,
+          meta: widget.projectMeta,
+          rows: rows,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('전기 현장조사 · 검토용')),
+    appBar:AppBar(
+      title:const Text('전기 현장조사 · 복명 · 내역'),
+      actions:[
+        IconButton(
+          tooltip:'전기 복명서 미리보기',
+          onPressed:_loaded&&!_locked?_openElectricalReport:null,
+          icon:const Icon(Icons.description_outlined),
+        ),
+        TextButton.icon(
+          onPressed:_loaded&&!_locked?_add:null,
+          icon:Icon(_editingId==null?Icons.save_outlined:Icons.check),
+          label:Text(_editingId==null?'저장':'수정저장'),
+        ),
+      ],
+    ),
     body:SafeArea(top:false,minimum: const EdgeInsets.only(bottom:72),child:ListView(controller:_scrollController,
       padding:const EdgeInsets.fromLTRB(16,16,16,40),children:<Widget>[
       Text(widget.projectTitle,style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:8),
-      const Text('기계조사와 동일하게 조사번호·시설명·위치·규격·상태·조치계획을 기록합니다. 전기 설계내역은 별도 자료와 연결됩니다.'),
+      Card(
+        color:const Color(0xFFF6F9FC),
+        child:Padding(
+          padding:const EdgeInsets.all(12),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            const Text('① 전기 조사 입력 → ② 전기 개별 복명서 → ③ 내역서 작업·미리보기',
+              style:TextStyle(fontWeight:FontWeight.w700,fontSize:13)),
+            const SizedBox(height:8),
+            Wrap(spacing:8,runSpacing:6,children:[
+              OutlinedButton.icon(
+                onPressed:_loaded&&!_locked?_openElectricalReport:null,
+                icon:const Icon(Icons.description_outlined),
+                label:const Text('개별 복명서·이메일'),
+              ),
+              OutlinedButton.icon(
+                onPressed:()=>Navigator.push<void>(context, MaterialPageRoute(
+                  builder:(_)=>ElectricalPanelPage(projectId:widget.projectId,
+                    projectTitle:widget.projectTitle))),
+                icon:const Icon(Icons.space_dashboard_outlined),
+                label:const Text('배전반·MCC 내역'),
+              ),
+              OutlinedButton.icon(
+                onPressed:()=>Navigator.push<void>(context, MaterialPageRoute(
+                  builder:(_)=>ElectricalWorkPage(projectId:widget.projectId,
+                    projectTitle:widget.projectTitle))),
+                icon:const Icon(Icons.electrical_services),
+                label:const Text('전동기·케이블 시공내역'),
+              ),
+            ]),
+            const SizedBox(height:8),
+            ElectricalIntegratedExportButton(projectId:widget.projectId,
+              projectTitle:widget.projectTitle,projectMeta:widget.projectMeta),
+          ]),
+        ),
+      ),
+      const SizedBox(height:8),
       const SizedBox(height:5),
       const Text('2026년 품셈·자재단가를 검증하지 않은 항목은 자동으로 금액 확정하지 않습니다.',
         style:TextStyle(color:Colors.deepOrange,fontSize:12)),

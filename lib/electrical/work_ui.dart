@@ -1,6 +1,8 @@
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../catalog_search_dialog.dart';
+import '../estimate_preview_page.dart';
 import '../krc_excel_standard.dart';
 import '../price_catalog.dart';
 import 'electrical_catalog.dart';
@@ -197,6 +199,28 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
               items:const [DropdownMenuItem(value:'direct',child:Text('원/단위 일위대가 입력')),
                 DropdownMenuItem(value:'factor',child:Text('품셈계수 × 노임'))],
               onChanged:(v){if(v!=null)refresh(()=>mode=v);}),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final picked = await showCatalogQuickSearch(
+                  ctx,
+                  initialQuery: '${work.name} ${work.specification}',
+                );
+                if (picked == null || !ctx.mounted) return;
+                final pickedPrice = line.category == 'material'
+                    ? (picked.material > 0 ? picked.material : picked.total)
+                    : line.category == 'labor'
+                        ? (picked.labor > 0 ? picked.labor : picked.total)
+                        : (picked.expense > 0 ? picked.expense : picked.total);
+                refresh(() {
+                  mode = 'direct';
+                  direct.text = pickedPrice.toStringAsFixed(0);
+                  source.text = '${picked.source} / ${picked.code.isEmpty ? picked.name : picked.code}';
+                  note.text = picked.spec;
+                });
+              },
+              icon: const Icon(Icons.search),
+              label: const Text('2026 설계단가·품셈 검색 반영'),
+            ),
             if(isExpense)TextField(controller:manualQty,
               keyboardType:const TextInputType.numberWithOptions(decimal:true),
               decoration:InputDecoration(labelText:'실측 수량 (${line.unit})')),
@@ -369,6 +393,58 @@ class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedE
   bool busy=false;
   void _toast(String s){if(mounted)ScaffoldMessenger.of(context)
     .showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> _preview() async {
+    final prefs=await SharedPreferences.getInstance();
+    final panelsRaw=prefs.getString('electrical_panel_v1_${widget.projectId}');
+    final workRaw=prefs.getString('electrical_work_v1_${widget.projectId}');
+    final panels=panelsRaw==null?<ElectricalPanelRecord>[]:
+      ElectricalPanelCollection.decode(panelsRaw,widget.projectId).panels;
+    final works=workRaw==null?<ElectricalWorkRecord>[]:
+      ElectricalWorkCollection.decode(workRaw,widget.projectId).works;
+    if(panels.isEmpty&&works.isEmpty){_toast('배전반 또는 시공공종을 먼저 등록해 주세요.');return;}
+    final previewLines=<EstimatePreviewLine>[];
+    for(final panel in panels){
+      final res=calculatePanelEstimate(panel);
+      for(final row in res.rows){
+        final l=row.line;
+        final catKr=l.category=='material'?'재료비':(l.category=='labor'?'노무비':'경비');
+        previewLines.add(EstimatePreviewLine(
+          name:'${panel.name} · ${l.label}',
+          spec:l.specification,unit:l.unit,
+          quantity:l.included?l.quantity:null,
+          unitPrice:row.status=='산출 가능'?(l.unitPrice??(l.laborCoefficient!=null&&l.laborWage!=null?l.laborCoefficient!*l.laborWage!:null)):null,
+          categoryLabel:catKr,
+          amount:row.status=='산출 가능'?row.amount:null,
+          status:row.status,
+        ));
+      }
+    }
+    for(final work in works){
+      final res=calculateWorkEstimate(work);
+      for(final row in res.rows){
+        final l=row.line;
+        final catKr=l.category=='material'?'재료비':(l.category=='labor'?'노무비':'경비');
+        final rate=row.status=='산출 가능'&&row.amount!=null&&row.quantity!=null&&row.quantity!>0?row.amount!/row.quantity!:null;
+        previewLines.add(EstimatePreviewLine(
+          name:'${work.name} · ${l.label}',
+          spec:work.specification,unit:l.unit,
+          quantity:row.quantity,unitPrice:rate,
+          categoryLabel:catKr,
+          amount:row.status=='산출 가능'?row.amount:null,
+          status:row.status,
+        ));
+      }
+    }
+    if(!mounted)return;
+    await Navigator.push<void>(context,MaterialPageRoute<void>(
+      builder:(_)=>EstimatePreviewPage(
+        disciplineTitle:'전기공사',
+        meta:widget.projectMeta??ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
+        lines:previewLines,
+        onExportExcel:_export,
+      ),
+    ));
+  }
   Future<void> _export() async {
     if(busy)return;
     setState(()=>busy=true);
@@ -399,8 +475,14 @@ class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedE
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override
-  Widget build(BuildContext context)=>FilledButton.icon(
-    onPressed:busy?null:_export,
-    icon:const Icon(Icons.table_view),
-    label:Text(busy?'전기 통합 내역서 생성 중…':'전기 통합 Excel 10시트 · 검토용 출력'));
+  Widget build(BuildContext context)=>Wrap(spacing:8,runSpacing:6,children:[
+    FilledButton.tonalIcon(
+      onPressed:busy?null:_preview,
+      icon:const Icon(Icons.preview_outlined),
+      label:const Text('내역서 미리보기')),
+    FilledButton.icon(
+      onPressed:busy?null:_export,
+      icon:const Icon(Icons.table_view),
+      label:Text(busy?'생성 중…':'전기 Excel 10시트 출력')),
+  ]);
 }

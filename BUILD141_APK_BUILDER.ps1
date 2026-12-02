@@ -1,4 +1,4 @@
-﻿# FieldOne BUILD140 - Flutter APK build on Windows
+﻿# FieldOne BUILD141 - Flutter APK build on Windows
 # - TEST: separate debug APK, existing survey data untouched.
 # - FINAL: release APK requires the ORIGINAL signing certificate.
 [CmdletBinding()]
@@ -6,10 +6,10 @@ param([ValidateSet('TEST','FINAL')][string]$Mode = 'TEST')
 $ErrorActionPreference = 'Stop'
 $ProjectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location -LiteralPath $ProjectDir
-$Log = Join-Path $ProjectDir "BUILD140_${Mode}_BUILD_LOG.txt"
-$Result = Join-Path $ProjectDir "BUILD140_${Mode}_RESULT.txt"
+$Log = Join-Path $ProjectDir "BUILD141_${Mode}_BUILD_LOG.txt"
+$Result = Join-Path $ProjectDir "BUILD141_${Mode}_RESULT.txt"
 $ExpectedOutput = Join-Path $ProjectDir ($(if ($Mode -eq 'TEST') { 'build\app\outputs\flutter-apk\app-debug.apk' } else { 'build\app\outputs\flutter-apk\app-release.apk' }))
-$TargetName = if ($Mode -eq 'TEST') { 'FieldOne_BUILD140_TEST.apk' } else { 'FieldOne_BUILD140_FINAL_SIGNED.apk' }
+$TargetName = if ($Mode -eq 'TEST') { 'FieldOne_BUILD141_TEST.apk' } else { 'FieldOne_BUILD141_FINAL_SIGNED.apk' }
 $ApkOutput = Join-Path $ProjectDir $TargetName
 $FlutterExe = $null
 $lastStep = 'Preflight'
@@ -76,9 +76,9 @@ function Verify-Signature([string]$ApkPath) {
 }
 $started = Get-Date
 @(
-    'FieldOne BUILD140 APK builder',
+    'FieldOne BUILD141 APK builder',
     "Mode: $Mode", "Started: $started", "Project: $ProjectDir",
-    'BUILD140: GitHub CI synced + KRC standard cover/overview/summary + M/L/E split in building/electrical direct cost + dialog crash fix + price chips.',
+    'BUILD141: GitHub CI synced + KRC standard cover/overview/summary + M/L/E split in building/electrical direct cost + dialog crash fix + price chips.',
     'No APK auto-install, no data deletion, no signing key regeneration.'
 ) | Set-Content -LiteralPath $Log -Encoding UTF8
 Remove-Item -LiteralPath $Result -Force -ErrorAction SilentlyContinue
@@ -90,7 +90,7 @@ try {
     }
     # Verify the app version from a single declared value, never a stale
     # hardcoded regular expression copied from a previous BUILD.
-    $ExpectedAppVersion = '0.9.6+140'
+    $ExpectedAppVersion = '0.9.6+141'
     $pubText = Get-Content -LiteralPath $pubspec -Raw
     $versionPattern = '(?m)^\s*version:\s*' + [regex]::Escape($ExpectedAppVersion) + '\s*$'
     if ($pubText -notmatch $versionPattern) {
@@ -141,7 +141,7 @@ try {
     foreach ($required in @('test\build135_regression_test.dart',
                              'test\build135_widget_regression_test.dart')) {
         if (-not (Test-Path -LiteralPath (Join-Path $ProjectDir $required) -PathType Leaf)) {
-            throw "Missing BUILD140 regression test: $required. Extract a fresh BUILD140 ZIP."
+            throw "Missing BUILD141 regression test: $required. Extract a fresh BUILD141 ZIP."
         }
     }
     $mapSrc = Get-Content -LiteralPath (Join-Path $ProjectDir 'lib\kakao_map_service.dart') -Raw
