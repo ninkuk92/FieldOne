@@ -9805,7 +9805,7 @@ class _ProjectListPageState extends State<ProjectListPage>
     padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
     child: Card(child: Column(mainAxisSize: MainAxisSize.min, children: [ListTile(
       leading: Icon(_availableUpdate == null ? Icons.system_update_alt : Icons.new_releases),
-      title: const Text('앱 업데이트 · 현재 버전: 0.9.6+147', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      title: const Text('앱 업데이트 · 현재 버전: 0.9.6+148', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       subtitle: Text(_checkingUpdates ? '최신 버전 확인 중…' : _updateStatus, style: const TextStyle(fontSize: 11)),
       trailing: TextButton(onPressed: _checkingUpdates || _installingUpdate ? null : _openUpdatePage,
         child: Text(_availableUpdate == null ? '확인' : '업데이트')),

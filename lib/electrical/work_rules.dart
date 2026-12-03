@@ -90,19 +90,20 @@ WorkEstimateResult calculateWorkEstimate(ElectricalWorkRecord work) {
         workActions.containsKey(work.action)
       ? defaultWorkLines(work.kindId,work.action) : <WorkCostLine>[];
     final isExpenseStage = workExpenseStages.containsKey(line.stage) && line.category == 'expense';
-    if(!isExpenseStage && !templates.any((t)=>t.id==line.id && t.stage==line.stage &&
+    final isCustomLine = line.stage == 'custom';
+    if(!isExpenseStage && !isCustomLine && !templates.any((t)=>t.id==line.id && t.stage==line.stage &&
         t.category==line.category && t.unit==line.unit)) {
       rows.add(WorkEstimateRow(line:line,quantity:null,status:'검토 필요',
         reason:'공종·비용 분류·단위 일치 여부 확인 필요'));
       continue;
     }
-    if(!isExpenseStage && ((work.action=='remove' && line.stage!='removal') ||
+    if(!isExpenseStage && !isCustomLine && ((work.action=='remove' && line.stage!='removal') ||
        (work.action=='new' && line.stage=='removal'))) {
       rows.add(WorkEstimateRow(line:line,quantity:null,status:'검토 필요',reason:'작업 범위와 공정이 일치하지 않음'));
       continue;
     }
     final double? qty;
-    if(isExpenseStage) {
+    if(isExpenseStage || isCustomLine) {
       qty=line.manualQuantity;
     } else if(line.stage=='material') {
       qty=workSupportsAllowance(work.kindId)

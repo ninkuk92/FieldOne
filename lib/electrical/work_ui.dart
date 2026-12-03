@@ -181,6 +181,10 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
 
   Future<void> _editPrice(ElectricalWorkRecord work,WorkCostLine line) async {
     final isExpense=workExpenseStages.containsKey(line.stage)&&line.category=='expense';
+    final isCustom=line.stage=='custom';
+    final hasManualQty=isExpense||isCustom;
+    final labelCtrl=TextEditingController(text:line.label);
+    final unitCtrl=TextEditingController(text:line.unit);
     final manualQty=TextEditingController(text:line.manualQuantity?.toString()??'1');
     final direct=TextEditingController(text:line.unitPrice?.toString()??'');
     final coef=TextEditingController(text:line.laborCoefficient?.toString()??'');
@@ -230,7 +234,11 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
               icon:const Icon(Icons.list_alt),
               label:const Text('규격 일치 자재단가 후보'),
             ),
-            if(isExpense)TextField(controller:manualQty,
+            if(isCustom) ...[
+              TextField(controller:labelCtrl,decoration:const InputDecoration(labelText:'품명')),
+              TextField(controller:unitCtrl,decoration:const InputDecoration(labelText:'단위')),
+            ],
+            if(hasManualQty)TextField(controller:manualQty,
               keyboardType:const TextInputType.numberWithOptions(decimal:true),
               decoration:InputDecoration(labelText:'실측 수량 (${line.unit})')),
             if(mode=='direct')TextField(controller:direct,
@@ -249,34 +257,181 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
             const Text('숫자는 근거 자료와 대조해 입력해 주세요. 근거가 없으면 공란으로 남깁니다.',
               style:TextStyle(fontSize:12)),
           ]))),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
+        actions:[
+          if(isCustom||isExpense) TextButton(
+            onPressed:()=>Navigator.pop(ctx,const WorkCostLine(id:'__DELETE__',stage:'',category:'',label:'',unit:'')),
+            child:const Text('행 삭제',style:TextStyle(color:Colors.red)),
+          ),
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
           FilledButton(onPressed:(){
             double? parse(TextEditingController c)=>c.text.trim().isEmpty
               ?null:double.tryParse(c.text.trim());
-            final mq=isExpense?parse(manualQty):null;
+            final mq=hasManualQty?parse(manualQty):null;
             final p=mode=='direct'?parse(direct):null;
             final c=mode=='factor'?parse(coef):null;
             final w=mode=='factor'?parse(wage):null;
-            if(isExpense&&(mq==null||!mq.isFinite||mq<=0)) {
-              refresh(()=>error='부대품 실측 수량은 양수여야 합니다.');return;
+            if(isCustom&&labelCtrl.text.trim().isEmpty) {
+              refresh(()=>error='품명을 입력해 주세요.');return;
+            }
+            if(hasManualQty&&(mq==null||!mq.isFinite||mq<=0)) {
+              refresh(()=>error='실측 수량은 양수여야 합니다.');return;
             }
             if((mode=='direct'&&direct.text.trim().isNotEmpty&&(p==null||!p.isFinite||p<=0))||
               (mode=='factor'&&((coef.text.trim().isNotEmpty&&(c==null||!c.isFinite||c<=0))||
                 (wage.text.trim().isNotEmpty&&(w==null||!w.isFinite||w<=0))))) {
               refresh(()=>error='입력된 단가와 품셈계수는 양수여야 합니다.');return;
             }
-            Navigator.pop(ctx,line.withPricing(unitPrice:p,laborCoefficient:c,
-              laborWage:w,manualQuantity:mq,source:source.text.trim(),note:note.text.trim()));
+            final nextLabel=isCustom?labelCtrl.text.trim():line.label;
+            final nextUnit=isCustom&&unitCtrl.text.trim().isNotEmpty?unitCtrl.text.trim():line.unit;
+            Navigator.pop(ctx,WorkCostLine(
+              id:line.id,stage:line.stage,category:line.category,
+              label:nextLabel,unit:nextUnit,
+              unitPrice:p,laborCoefficient:c,laborWage:w,
+              manualQuantity:mq??line.manualQuantity,
+              source:source.text.trim(),catalogId:line.catalogId,
+              catalogCode:line.catalogCode,catalogDate:line.catalogDate,
+              note:note.text.trim(),
+            ));
           },child:const Text('저장'))],
       )));
     Future<void>.delayed(const Duration(milliseconds:400), () {
+      labelCtrl.dispose();unitCtrl.dispose();
       manualQty.dispose();direct.dispose();coef.dispose();wage.dispose();source.dispose();note.dispose();
     });
     if(next==null||!mounted)return;
+    if(next.id=='__DELETE__') {
+      await _save([for(final w in _works)if(w.id==work.id)
+        w.withLines(w.lines.where((l)=>l.id!=line.id).toList()) else w]);
+      return;
+    }
     await _save([for(final w in _works)if(w.id==work.id)
       w.withLines(w.lines.any((l)=>l.id==line.id)
         ?[for(final l in w.lines)if(l.id==line.id)next else l]
         :[...w.lines,next]) else w]);
+  }
+
+  Future<void> _addCustomLine(ElectricalWorkRecord work) async {
+    final picked = await showCatalogQuickSearch(
+      context,
+      initialQuery: '${work.name} ${work.specification}'.trim(),
+    );
+    if (picked == null || !mounted) return;
+    var category = picked.material > 0
+        ? 'material'
+        : picked.labor > 0
+            ? 'labor'
+            : 'expense';
+    double initialPrice() => category == 'material'
+        ? (picked.material > 0 ? picked.material : picked.total)
+        : category == 'labor'
+            ? (picked.labor > 0 ? picked.labor : picked.total)
+            : (picked.expense > 0 ? picked.expense : picked.total);
+    final labelCtrl = TextEditingController(text: picked.name);
+    final unitCtrl = TextEditingController(text: picked.unit.isEmpty ? '식' : picked.unit);
+    final qtyCtrl = TextEditingController(text: '1');
+    final priceCtrl = TextEditingController(text: initialPrice() > 0 ? initialPrice().toStringAsFixed(0) : '');
+    final sourceCtrl = TextEditingController(text: '${picked.source} / ${picked.code.isEmpty ? picked.name : picked.code}');
+    final noteCtrl = TextEditingController(text: picked.spec);
+    String error = '';
+    final added = await showDialog<WorkCostLine>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          title: const Text('2026 품셈·단가 항목 추가'),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(labelText: '비용 구분'),
+                    items: const [
+                      DropdownMenuItem(value: 'material', child: Text('재료비')),
+                      DropdownMenuItem(value: 'labor', child: Text('노무비')),
+                      DropdownMenuItem(value: 'expense', child: Text('경비')),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      refresh(() {
+                        category = v;
+                        final p = initialPrice();
+                        if (p > 0) priceCtrl.text = p.toStringAsFixed(0);
+                      });
+                    },
+                  ),
+                  TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: '품명')),
+                  TextField(controller: unitCtrl, decoration: const InputDecoration(labelText: '단위')),
+                  TextField(
+                    controller: qtyCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: '실측 수량'),
+                  ),
+                  TextField(
+                    controller: priceCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: '적용단가 (원/단위)'),
+                  ),
+                  TextField(controller: sourceCtrl, decoration: const InputDecoration(labelText: '단가 근거·코드')),
+                  TextField(controller: noteCtrl, decoration: const InputDecoration(labelText: '규격·메모')),
+                  if (error.isNotEmpty) Text(error, style: const TextStyle(color: Colors.red)),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            FilledButton(
+              onPressed: () {
+                final q = double.tryParse(qtyCtrl.text.trim());
+                final p = priceCtrl.text.trim().isEmpty ? null : double.tryParse(priceCtrl.text.trim());
+                if (labelCtrl.text.trim().isEmpty || unitCtrl.text.trim().isEmpty) {
+                  refresh(() => error = '품명과 단위를 입력해 주세요.');
+                  return;
+                }
+                if (q == null || !q.isFinite || q <= 0) {
+                  refresh(() => error = '실측 수량은 양수여야 합니다.');
+                  return;
+                }
+                if (priceCtrl.text.trim().isNotEmpty && (p == null || !p.isFinite || p <= 0)) {
+                  refresh(() => error = '단가는 양수여야 합니다.');
+                  return;
+                }
+                Navigator.pop(
+                  ctx,
+                  WorkCostLine(
+                    id: 'custom_${DateTime.now().microsecondsSinceEpoch}',
+                    stage: 'custom',
+                    category: category,
+                    label: labelCtrl.text.trim(),
+                    unit: unitCtrl.text.trim(),
+                    manualQuantity: q,
+                    unitPrice: p,
+                    source: sourceCtrl.text.trim(),
+                    catalogId: picked.id,
+                    catalogCode: picked.code,
+                    catalogDate: picked.date,
+                    note: noteCtrl.text.trim(),
+                  ),
+                );
+              },
+              child: const Text('추가'),
+            ),
+          ],
+        ),
+      ),
+    );
+    Future<void>.delayed(const Duration(milliseconds: 400), () {
+      labelCtrl.dispose();
+      unitCtrl.dispose();
+      qtyCtrl.dispose();
+      priceCtrl.dispose();
+      sourceCtrl.dispose();
+      noteCtrl.dispose();
+    });
+    if (added == null || !mounted) return;
+    await _save([for (final w in _works) if (w.id == work.id) w.withLines([...w.lines, added]) else w]);
   }
 
   Future<void> _selectMaterialPrice(ElectricalWorkRecord work,WorkCostLine line) async {
@@ -371,6 +526,11 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
                     icon:const Icon(Icons.search,size:16),
                     onPressed:_locked?null:()=>_editPrice(work,row.line),
                     label:Text('${row.line.label} 품·단가 수정')),
+                OutlinedButton.icon(
+                  icon:const Icon(Icons.add,size:16),
+                  onPressed:_locked?null:()=>_addCustomLine(work),
+                  label:const Text('2026 품셈·단가 추가'),
+                ),
                 for(final entry in workExpenseStages.entries)
                   OutlinedButton(
                     onPressed:_locked?null:()=>_editExpenseLine(work,entry.key),
