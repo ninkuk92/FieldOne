@@ -78,6 +78,33 @@ void main(){
     expect(priced.catalogCode,'TEST-CABLE');
     expect(priced.catalogDate,'2026-08-01');
   });
+  test('사용자 추가(2026 품셈·단가 추가) 품목 행 산출 및 미확정 처리',(){
+    final base = ElectricalWorkRecord(
+      id:'w_custom',kindId:'power_cable',name:'동력간선',
+      specification:'FR-CV 3C 35SQ',action:'new',physicalQuantity:10,
+      allowancePercent:10,terminationCount:0,
+      lines:[
+        ...defaultWorkLines('power_cable','new'),
+        const WorkCostLine(
+          id:'custom_1',stage:'custom',category:'material',
+          label:'접지동봉 14×1000',unit:'본',manualQuantity:4,
+          unitPrice:12500,source:'2026 설계단가 / E001',
+        ),
+        const WorkCostLine(
+          id:'custom_2',stage:'custom',category:'labor',
+          label:'접지극 매설',unit:'개소',manualQuantity:2,
+        ),
+      ],
+    );
+    final res = calculateWorkEstimate(base);
+    final c1 = res.rows.firstWhere((r) => r.line.id == 'custom_1');
+    final c2 = res.rows.firstWhere((r) => r.line.id == 'custom_2');
+    expect(c1.status, '산출 가능');
+    expect(c1.amount, 50000);
+    expect(c2.status, '검토 필요');
+    expect(c2.amount, isNull);
+  });
+
   test('배전반과 케이블 통합 Excel 10개 시트 생성·미확정 금액 공란',(){
     final work=cable();
     final priced=work.withLines([for(final l in work.lines)
