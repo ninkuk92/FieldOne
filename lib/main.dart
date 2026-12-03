@@ -9858,7 +9858,9 @@ class _ProjectListPageState extends State<ProjectListPage>
         icon: const Icon(Icons.add),
         label: const Text('새 출장'),
       ),
-      body: Column(children: [
+      body: SafeArea(
+        top: false,
+        child: Column(children: [
         _buildUpdateEntry(),
         Expanded(child: loading
           ? const Center(child: CircularProgressIndicator())
@@ -9940,6 +9942,7 @@ class _ProjectListPageState extends State<ProjectListPage>
           child: _buildWebEntry(context),
         ),
       ]),
+      ),
     );
   }
 }
@@ -12315,7 +12318,8 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
                         spacing: 4,
                         runSpacing: 2,
                         children: [
-                          OutlinedButton(
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.search, size: 18),
                             onPressed: () async {
                               await _pickCatalogItemIntoProject(
                                 context: context,
@@ -12329,7 +12333,7 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
                                 },
                               );
                             },
-                            child: const Text('2026 품셈·단가 추가'),
+                            label: const Text('2026 품셈·단가 적용'),
                           ),
                           for (final kind in const [
                             (name: '폐기물처리', unit: '톤'),
@@ -12425,9 +12429,11 @@ class _ProjectInfoPageState extends State<ProjectInfoPage> {
       title: const Text('출장 기본정보'),
       actions: [TextButton(onPressed: _save, child: const Text('저장'))],
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    body: SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        children: [
         _field(
           title,
           '출장명/사업명',
@@ -12538,6 +12544,7 @@ class _ProjectInfoPageState extends State<ProjectInfoPage> {
           onChanged: (value) => widget.project.summary = value.trim(),
         ),
       ],
+      ),
     ),
   );
 
@@ -15525,14 +15532,17 @@ void _preview(BuildContext context, String title, String text) {
       initialChildSize: .85,
       builder: (context, controller) => Scaffold(
         appBar: AppBar(title: Text(title)),
-        body: SingleChildScrollView(
-          controller: controller,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SelectableText(text),
-            ],
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SelectableText(text),
+              ],
+            ),
           ),
         ),
       ),

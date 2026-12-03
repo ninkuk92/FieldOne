@@ -114,7 +114,9 @@ class _FieldOneWebPageState extends State<FieldOneWebPage> {
             ),
           ],
         ),
-        body: Column(children: [
+        body: SafeArea(
+          top: false,
+          child: Column(children: [
           if (_progress < 100) LinearProgressIndicator(value: _progress / 100),
           if (_error != null)
             MaterialBanner(
@@ -132,5 +134,6 @@ class _FieldOneWebPageState extends State<FieldOneWebPage> {
           ),
           Expanded(child: WebViewWidget(controller: _web)),
         ]),
+        ),
       );
 }

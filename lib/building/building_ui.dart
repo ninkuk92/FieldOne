@@ -399,7 +399,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                   if(ctx.mounted)refresh(()=>error='단가자료 불러오기 실패: $exception');
                 });
               },
-              icon:const Icon(Icons.search),label:const Text('2026 자재단가 후보 검색')),
+              icon:const Icon(Icons.list_alt),label:const Text('규격 일치 자재단가 후보')),
             OutlinedButton.icon(
               onPressed: () async {
                 final picked = await showCatalogQuickSearch(
@@ -421,7 +421,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 });
               },
               icon: const Icon(Icons.search),
-              label: const Text('2026 설계단가·품셈 검색 반영'),
+              label: const Text('2026 품셈·단가 적용'),
             ),
             if(expense)TextField(controller:units,
               keyboardType:const TextInputType.numberWithOptions(decimal:true),
@@ -735,8 +735,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
             Padding(padding:const EdgeInsets.symmetric(horizontal:12),
               child:Wrap(spacing:4,runSpacing:2,children:[
                 for(final row in result.rows)
-                  OutlinedButton(onPressed:_locked?null:()=>_editCost(item,row.stage),
-                    child:Text('${row.description} 단가')),
+                  OutlinedButton.icon(icon:const Icon(Icons.search,size:16),
+                    onPressed:_locked?null:()=>_editCost(item,row.stage),
+                    label:Text('${row.description} 품·단가 수정')),
                 for(final stage in buildingExpenseStages.keys)
                   OutlinedButton(onPressed:_locked?null:()=>_editCost(item,stage),
                     child:Text('${buildingExpenseStages[stage]} ${item.prices.any((x)=>x.stage==stage)?'수정':'추가'}')),

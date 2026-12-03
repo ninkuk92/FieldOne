@@ -69,7 +69,9 @@ class _ReferenceDocsPageState extends State<ReferenceDocsPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('양배수장 · 수문 참고자료')),
-      body: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
@@ -185,6 +187,7 @@ class _ReferenceDocsPageState extends State<ReferenceDocsPage> {
                       ),
           ),
         ],
+        ),
       ),
     );
   }

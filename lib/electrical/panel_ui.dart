@@ -1,5 +1,6 @@
 import '../krc_excel_standard.dart';
 import '../survey_location_map.dart';
+import '../catalog_search_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'panel_catalog.dart';
@@ -228,14 +229,25 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
             }
           }),
       ),
-      Align(alignment:Alignment.centerRight,
-        child:TextButton.icon(
-          onPressed:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
-            builder:(_)=>SurveyLocationMapPage(
-              projectId:widget.projectId, discipline:'panel',
-              surveyId:panel.id, title:'배전반 · ${panel.name}'))),
-          icon:const Icon(Icons.map_outlined),
-          label:const Text('위성 위치도 등록'))),
+      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),
+        child:Wrap(spacing:8,alignment:WrapAlignment.end,children:[
+          OutlinedButton.icon(
+            onPressed:_locked?null:()async{
+              await Navigator.push<void>(context,MaterialPageRoute(
+                builder:(_)=>_ElectricalPanelEditor(
+                  panel:panel, onSave:_updatePanel)));
+              if(mounted)setState((){});
+            },
+            icon:const Icon(Icons.edit_outlined,size:18),
+            label:const Text('품목 추가·수정')),
+          TextButton.icon(
+            onPressed:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
+              builder:(_)=>SurveyLocationMapPage(
+                projectId:widget.projectId, discipline:'panel',
+                surveyId:panel.id, title:'배전반 · ${panel.name}'))),
+            icon:const Icon(Icons.map_outlined),
+            label:const Text('위성 위치도 등록')),
+        ])),
       ])),
     ])),
   );
@@ -279,6 +291,9 @@ class _ElectricalPanelEditorState extends State<_ElectricalPanelEditor> {
       id: 'line_${DateTime.now().microsecondsSinceEpoch}',
       kindId: t.id, category: t.category, label: t.label, unit: t.unit);
     await _change(<ElectricalPanelLine>[..._panel.lines, line]);
+    if (mounted) {
+      await _editLine(line);
+    }
   }
 
 
@@ -389,11 +404,38 @@ class _ElectricalPanelEditorState extends State<_ElectricalPanelEditor> {
             TextField(controller: price,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: '단가 (원/단위) · 미확정 시 공란')),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.search),
+              label: const Text('2026 품셈·단가 적용'),
+              onPressed: () async {
+                final picked = await showCatalogQuickSearch(
+                  ctx,
+                  initialQuery: '${line.label} ${spec.text.trim()}'.trim(),
+                );
+                if (picked == null || !ctx.mounted) return;
+                final pickedPrice = line.category == 'material'
+                    ? (picked.material > 0 ? picked.material : picked.total)
+                    : line.category == 'labor'
+                        ? (picked.labor > 0 ? picked.labor : picked.total)
+                        : (picked.expense > 0 ? picked.expense : picked.total);
+                refresh(() {
+                  if (spec.text.trim().isEmpty) spec.text = picked.spec;
+                  price.text = pickedPrice.toStringAsFixed(0);
+                  source.text = '${picked.source} / ${picked.code.isEmpty ? picked.name : picked.code}';
+                  if (note.text.trim().isEmpty) note.text = picked.spec;
+                  if (line.category == 'labor') {
+                    coefficient.clear();
+                    wage.clear();
+                  }
+                });
+              },
+            ),
             if (line.category == 'material') ...<Widget>[
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               OutlinedButton.icon(
-                icon: const Icon(Icons.search),
-                label: const Text('2026 자재 설계단가에서 후보 선택'),
+                icon: const Icon(Icons.list_alt),
+                label: const Text('규격 일치 자재단가 후보'),
                 onPressed: () async {
                   final selected = await _selectCatalogMaterialPrice(
                     line.copyWith(specification: spec.text.trim()));
@@ -541,7 +583,13 @@ class _ElectricalPanelEditorState extends State<_ElectricalPanelEditor> {
             '${amountText(row)}'),
           isThreeLine: true,
           onTap: () => _editLine(row.line),
-          trailing: IconButton(tooltip: '행 삭제',
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            TextButton.icon(
+              onPressed: () => _editLine(row.line),
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: const Text('수정·품 적용'),
+            ),
+            IconButton(tooltip: '행 삭제',
             icon: const Icon(Icons.remove_circle_outline),
             onPressed: () async {
               final yes = await showDialog<bool>(context: context,
@@ -556,6 +604,7 @@ class _ElectricalPanelEditorState extends State<_ElectricalPanelEditor> {
                 await _change(_panel.lines.where((x) => x.id != row.line.id).toList());
               }
             }),
+          ]),
         ))),
         const SizedBox(height: 76),
       ])),

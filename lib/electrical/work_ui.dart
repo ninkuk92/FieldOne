@@ -220,7 +220,15 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
                 });
               },
               icon: const Icon(Icons.search),
-              label: const Text('2026 설계단가·품셈 검색 반영'),
+              label: const Text('2026 품셈·단가 적용'),
+            ),
+            if(line.category=='material') OutlinedButton.icon(
+              onPressed:(){
+                Navigator.pop(ctx);
+                _selectMaterialPrice(work,line);
+              },
+              icon:const Icon(Icons.list_alt),
+              label:const Text('규격 일치 자재단가 후보'),
             ),
             if(isExpense)TextField(controller:manualQty,
               keyboardType:const TextInputType.numberWithOptions(decimal:true),
@@ -349,24 +357,20 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
               subtitle:Text('수량: ${row.quantity?.toStringAsFixed(3)??'미확정'} · '
                 '${row.status}${row.amount==null?'':' · 잠정 ${row.amount!.toStringAsFixed(0)}원'}\n'
                 '${row.reason}'),
-              trailing:PopupMenuButton<String>(onSelected:(x){
-                if(x=='price')_editPrice(work,row.line);
-                if(x=='catalog')_selectMaterialPrice(work,row.line);
-              },itemBuilder:(_)=>[
-                const PopupMenuItem(value:'price',child:Text('단가·근거 직접 입력')),
-                if(row.line.category=='material')
-                  const PopupMenuItem(value:'catalog',child:Text('2026 설계단가 후보 선택')),
-              ]),
+              trailing:OutlinedButton.icon(
+                onPressed:_locked?null:()=>_editPrice(work,row.line),
+                icon:const Icon(Icons.edit_outlined,size:16),
+                label:const Text('수정·품 적용'),
+              ),
               onTap:_locked?null:()=>_editPrice(work,row.line),
             ),
             Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
               child:Wrap(spacing:4,runSpacing:2,children:[
                 for(final row in result.rows)
-                  OutlinedButton(
-                    onPressed:_locked?null:()=>row.line.category=='material'
-                      ?_selectMaterialPrice(work,row.line)
-                      :_editPrice(work,row.line),
-                    child:Text('${row.line.label} 단가')),
+                  OutlinedButton.icon(
+                    icon:const Icon(Icons.search,size:16),
+                    onPressed:_locked?null:()=>_editPrice(work,row.line),
+                    label:Text('${row.line.label} 품·단가 수정')),
                 for(final entry in workExpenseStages.entries)
                   OutlinedButton(
                     onPressed:_locked?null:()=>_editExpenseLine(work,entry.key),
