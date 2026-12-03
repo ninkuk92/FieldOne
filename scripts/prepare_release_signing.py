@@ -12,7 +12,7 @@ def main():
     if not all(os.environ.get(k) for k in required):
         raise SystemExit('Original signing secrets are required; no fallback key.')
     key = Path(os.environ['RUNNER_TEMP']) / 'fieldone-original.jks'
-    key.write_bytes(base64.b64decode(os.environ['KEY_B64'], validate=True))
+    key.write_bytes(base64.b64decode(''.join(os.environ['KEY_B64'].split()), validate=True))
     key.chmod(0o600)
     if not key.stat().st_size:
         raise SystemExit('Empty keystore')
