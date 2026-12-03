@@ -1,3 +1,15 @@
+# BUILD147 추가 검증 — ChatGPT (2026-12-03)
+- 기준 main: `f430df7523f18306f6127a19313651898f092365`; BUILD146 ZIP으로 다운그레이드하지 않음.
+- 브랜치: `ai/chatgpt/build147-release-verification`. 변경은 공통 양식 회귀 테스트와 검증 기록에 한정. 앱/양식/단가/패키지/버전 변경 없음.
+- BUILD146 원본 ZIP SHA256: `b56299e4d902d47e1622932c33f4f2542b68b18a6feece9f10ff8705fc397d94`.
+- 기계 HWPX 7개, `lib/hwpx_exporter.dart`, `lib/krc_excel_standard.dart`는 BUILD146과 바이트 동일.
+- Flutter 3.44.8 고정: lockfile 강제 의존성 설치, analyze 0 issues, 전체 210 tests PASS. 독립 검토 후 2개 조사별 소계·총계 범위 검증을 강화하고 신규 6개 테스트 재통과.
+- 전기/건축 실제 HWPX 생성 및 XML 내용, 공종별 위치 분리, 원본 저장자료 불변 확인. Excel 10시트, 미확정 금액 공란, 총괄표의 순공사비 총계 연결/재계산 플래그 검증.
+- 기존 main CI `47054440322` 성공(해당 실행의 APK 단계는 skipped). APK·추가 CI 결과 및 로컬 로그는 이 작업의 최종 검증 보고서 참조.
+- 현재 소스의 제한적 키 파일명/토큰 패턴 검사에서 해당 패턴 검출 없음. 전체 이력/개인정보/단가 및 양식 공개권한 검토 완료를 의미하지 않음.
+- 사용자 응답: 원본 키 위치를 모름. 지정 작업/다운로드 폴더에서 FieldOne 원본 키 미발견. Secrets 및 production environment의 실제 등록/보호 상태는 현재 연결에서 읽기 불가하여 미확인. 값 조회/노출 안 함.
+- 정식 배포·공개전환·main 병합은 수행하지 않음. 원본 키/기존 설치 APK 인증서 대조와 실기기 데이터 보존 업데이트 검증 필요. 테스트 APK는 `.notebooktest` 전용으로 정식 배포 불가.
+
 # BUILD147 인수인계 (최신 - Gemini)
 - 작업자(AI): Gemini
 - 기준 버전 / 커밋 SHA: BUILD146 (`0.9.6+146`) / `4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95`
