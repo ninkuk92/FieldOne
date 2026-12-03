@@ -394,18 +394,7 @@ class AutoPriceMatcher {
             final useGateValveBasis = checkFormValve || expansionJoint || flexibleFlange ||
                 (!butterfly);
             final useButterflyBasis = butterfly;
-            final useCockBasis = false;
-
-            if (useCockBasis) {
-              if (entry.source == '2026 기계설비 일위대가' &&
-                  entry.name.replaceAll(' ', '') == '밸브및콕류설치') {
-                final distance = _diameterRangeDistance(entry.spec, targetMm);
-                if (distance >= 100000) continue;
-                score = 132 - distance;
-              } else {
-                continue;
-              }
-            } else if (useButterflyBasis) {
+            if (useButterflyBasis) {
               if (!entry.source.contains('일위대가') ||
                   !candidate.contains('버터플라이밸브') ||
                   !candidate.contains('설치')) {

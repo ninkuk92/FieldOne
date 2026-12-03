@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/electrical/panel_catalog.dart';
-import '../lib/electrical/panel_models.dart';
-import '../lib/electrical/panel_rules.dart';
+import 'package:field_report_mvp/electrical/panel_catalog.dart';
+import 'package:field_report_mvp/electrical/panel_models.dart';
+import 'package:field_report_mvp/electrical/panel_rules.dart';
 
 ElectricalPanelRecord panel(List<ElectricalPanelLine> lines,
     {String action = 'partial', String type = 'lv'}) => ElectricalPanelRecord(

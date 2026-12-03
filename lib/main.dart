@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:excel/excel.dart' as xls;
@@ -1045,7 +1046,7 @@ class SiteRecord {
         '$levelGaugeType수위계',
         levelGaugeForm,
         'RANGE 0.3~${_formatCompactNumber(levelGaugeRangeM)}m',
-        if (levelGaugeForm == '분리형') '${levelGaugeChannels}채널',
+        if (levelGaugeForm == '분리형') '$levelGaugeChannels채널',
       ].join(' / ');
     }
     if (isAutoDetachmentEquipment || isPipeFittingEquipment) {
@@ -2597,18 +2598,18 @@ class EstimateService {
           ]);
         continue;
       }
-      if (requiresConveyorMaterial && site != null) {
+      if (requiresConveyorMaterial) {
         result = _conveyorMaterialMatch(site, catalog, item.name, item.spec, item.unit);
-      } else if (requiresTrashRakeMaterial && site != null) {
+      } else if (requiresTrashRakeMaterial) {
         result = _trashRakeMaterialMatch(site, catalog, item.name, item.spec, item.unit);
-      } else if (requiresLevelGaugeMaterial && site != null) {
+      } else if (requiresLevelGaugeMaterial) {
         result = _levelGaugeMaterialMatch(site, catalog);
-      } else if (requiresAutoDetachmentMaterial && site != null) {
+      } else if (requiresAutoDetachmentMaterial) {
         result = _autoDetachmentMaterialMatch(site, catalog);
-      } else if (requiresPipeFittingMaterial && site != null) {
+      } else if (requiresPipeFittingMaterial) {
         result = _pipeFittingMaterialMatch(site, catalog);
       }
-      if (requiresDoubleSuctionHead && site != null && site.pumpHeadM > 0) {
+      if (requiresDoubleSuctionHead && site.pumpHeadM > 0) {
         result = _doubleSuctionHeadMaterial(
           site,
           matchingCatalog,
@@ -2692,7 +2693,7 @@ class EstimateService {
               ..priceCode = '적용검토'
               ..priceSource = '견적'
               ..priceDate = '컨베이어 규격 확인 필요'
-              ..matchReason = site?.effectiveEquipmentItem.contains('경사') == true && (site?.conveyorLengthM ?? 0) != 6
+              ..matchReason = site.effectiveEquipmentItem.contains('경사') && site.conveyorLengthM != 6
                   ? '경사 컨베이어는 현재 동일 동력 6m 단가만 있어 길이 직선보간 불가 · 외삽 금지'
                   : '컨베이어 동력/길이 설계단가 범위 밖 또는 미등록'
               ..remark = '수평형은 6~10m 사이 직선보간 · STS는 재질/할증 적용검토';
@@ -2702,7 +2703,7 @@ class EstimateService {
               ..priceCode = '적용검토'
               ..priceSource = '견적'
               ..priceDate = '제진기 규격 확인 필요'
-              ..matchReason = site?.effectiveEquipmentItem.contains('유압') == true && site?.rakeStageType == '미지정'
+              ..matchReason = site.effectiveEquipmentItem.contains('유압') && site.rakeStageType == '미지정'
                   ? '유압식 제진기 2단/3단 미지정'
                   : '로타리식 제진기 B×H 설계단가 격자 범위 밖 또는 자료 없음'
               ..remark = '로타리식은 STS·설치비포함 / 유압식은 설치비별도';
@@ -2752,7 +2753,7 @@ class EstimateService {
               ..priceCode = '견적대상'
               ..priceSource = '견적'
               ..priceDate = '양정 확인 필요'
-              ..matchReason = site?.pumpHeadM == 0
+              ..matchReason = site.pumpHeadM == 0
                   ? '양흡입펌프 양정 H 미입력 · 자동단가 금지'
                   : '동일 구경의 인접 양정 단가 범위 밖 또는 자료 없음 · 외삽 금지'
               ..remark = '양정 사이값은 직선보간 · 범위 밖은 견적';
@@ -2786,7 +2787,7 @@ class EstimateService {
               ..priceCode = '견적대상'
               ..priceSource = '견적'
               ..priceDate = '설계단가 확인 필요'
-              ..matchReason = '${site?.valveStageType ?? ''} 전동 접형변 설계단가 없음 · 다른 상식으로 대체 금지'
+              ..matchReason = '${site.valveStageType} 전동 접형변 설계단가 없음 · 다른 상식으로 대체 금지'
               ..remark = '해당 상식 견적단가 확인 후 수기입력';
           } else {
             item
@@ -2817,16 +2818,16 @@ class EstimateService {
           '시중물가지와 비교할것',
         }.join(' · ');
       }
-      if (requiresConveyorMaterial && site?.equipmentMaterial == 'STS') {
+      if (requiresConveyorMaterial && site.equipmentMaterial == 'STS') {
         item.remark = <String>{
           item.remark,
           'STS 적용검토: 현재 콘베어 설계단가의 재질 명시/STS 할증 여부를 견적과 비교',
         }.where((value) => value.trim().isNotEmpty).join(' · ');
       }
-      if (requiresTrashRakeMaterial && site?.effectiveEquipmentItem.contains('로타리') == true) {
+      if (requiresTrashRakeMaterial && site.effectiveEquipmentItem.contains('로타리')) {
         item.remark = <String>{item.remark, '로타리식 STS제 · 자재단가에 설치비 포함'}.where((value) => value.trim().isNotEmpty).join(' · ');
       }
-      if (requiresAutoDetachmentMaterial && site?.diverWorkReviewRequired == true) {
+      if (requiresAutoDetachmentMaterial && site.diverWorkReviewRequired) {
         item.remark = <String>{item.remark, '잠수부 작업 적용검토'}.where((value) => value.trim().isNotEmpty).join(' · ');
       }
       if (materialOnlyRequest) {
@@ -9317,7 +9318,6 @@ class ExcelExporter {
     for (var index = 0; index < _freightRates.length; index++) {
       final rate = _freightRates[index];
       final row = index + 4;
-      const selected = false;
       _writeStyledRow(
         sheet,
         row,
@@ -9336,11 +9336,11 @@ class ExcelExporter {
           1: centerStyle,
           2: moneyStyle,
           3: moneyStyle,
-          4: selected ? appliedStyle : moneyStyle,
+          4: moneyStyle,
           5: centerStyle,
         },
       );
-      _formula(sheet, 'E$row', 'C$row+D$row', selected ? appliedStyle : moneyStyle);
+      _formula(sheet, 'E$row', 'C$row+D$row', moneyStyle);
     }
     final noteRow = _freightRates.length + 6;
     sheet.merge(
@@ -9750,7 +9750,7 @@ class _ProjectListPageState extends State<ProjectListPage>
       builder: (_) => PopScope(canPop: false, child: AlertDialog(
         title: const Text('필드원 업데이트'),
         content: ValueListenableBuilder<(String, double?)>(valueListenable: progress,
-          builder: (_, value, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+          builder: (_, value, _) => Column(mainAxisSize: MainAxisSize.min, children: [
             LinearProgressIndicator(value: value.$2), const SizedBox(height: 12), Text(value.$1),
           ])),
       )));
@@ -10039,8 +10039,11 @@ class _ProjectPageState extends State<ProjectPage> {
       addStored('electrical_work_v1_', 'works', 'electrical_work', '전기 시공공종');
       addStored('building_survey_v1_', 'items', 'building', '건축');
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('일부 조사 위치도 목록을 읽지 못했습니다. 기존 자료는 유지됩니다: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('일부 조사 위치도 목록을 읽지 못했습니다. 기존 자료는 유지됩니다: $error')),
+        );
+      }
     }
     if (!mounted) return;
     if (targets.isEmpty) {
@@ -10533,16 +10536,22 @@ class _ProjectPageState extends State<ProjectPage> {
       if (await hwpx.exists() && await hwpx.length() > 0) paths.add(hwpx.path);
       if (await xlsx.exists() && await xlsx.length() > 0) paths.add(xlsx.path);
       if (paths.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('저장된 첨부파일이 없습니다. 복명서·Excel을 먼저 생성하세요.')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('저장된 첨부파일이 없습니다. 복명서·Excel을 먼저 생성하세요.')),
+          );
+        }
         return;
       }
       await _shareFilesAsEmail(paths,
         '${widget.project.title} 현장조사 자료',
         '출장복명서 및 공사내역서 파일을 첨부합니다.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일 앱 연결 실패: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('이메일 앱 연결 실패: $e')),
+        );
+      }
     }
   }
 
@@ -10568,8 +10577,11 @@ class _ProjectPageState extends State<ProjectPage> {
       await _shareFilesAsEmail([generated.path],
         '${widget.project.title} 출장복명서', '출장복명서 HWPX 파일을 첨부합니다.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일 연결 실패: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('이메일 연결 실패: $e')),
+        );
+      }
     }
   }
 
@@ -10668,8 +10680,11 @@ class _ProjectPageState extends State<ProjectPage> {
       await _shareFilesAsEmail([generated.path],
         '${widget.project.title} 공사내역서', '공사내역서 Excel 파일을 첨부합니다.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일 연결 실패: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('이메일 연결 실패: $e')),
+        );
+      }
     }
   }
 

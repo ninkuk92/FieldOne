@@ -289,8 +289,11 @@ class _ElectricalPanelEditorState extends State<_ElectricalPanelEditor> {
     try {
       catalog = await PriceCatalogRepository.instance.load();
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('설계단가 자료를 열 수 없습니다: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('설계단가 자료를 열 수 없습니다: $error')),
+        );
+      }
       return null;
     }
     if (!mounted) return null;

@@ -1,4 +1,4 @@
-/// Transient mappings into the mechanical exporters. Never stored in project JSON.
+// Transient mappings into the mechanical exporters. Never stored in project JSON.
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -17,12 +17,12 @@ import 'electrical/work_models.dart';
 import 'electrical/work_rules.dart';
 
 class DisciplineExportSite extends SiteRecord {
-  DisciplineExportSite({required String id, required String number,
+  DisciplineExportSite({required super.id, required String number,
     required String facility, required String location, required String trade,
     required String equipment, required this.exactSpec,
     required this.measuredQuantity, required this.measuredUnit,
     required String action, this.measureBasis='', this.length, this.width})
-    : super(id:id,locationNo:number,facilityName:facility,address:location,
+    : super(locationNo:number,facilityName:facility,address:location,
         facilityType:'기타_철구조물',facilityCategory:trade,
         equipmentItem:equipment,actionPlan:action,quantity:0,
         operationStatus:'',waterTightness:'',widthM:0,heightM:0);
@@ -33,13 +33,13 @@ class DisciplineExportSite extends SiteRecord {
 }
 
 class DisciplineExportCost extends EstimateItem {
-  DisciplineExportCost({required String id,required String siteId,
-    required String number,required String name,required String spec,
-    required String unit,required this.measuredQuantity,required this.rate,
+  DisciplineExportCost({required super.id,required super.siteId,
+    required String number,required super.name,required super.spec,
+    required super.unit,required this.measuredQuantity,required this.rate,
     required this.costKind,required String stage, required String source,
     required String code, required String date,required String status,
     required String note})
-    : super(id:id,siteId:siteId,locationNo:number,name:name,spec:spec,unit:unit,
+    : super(locationNo:number,
        category:costKind=='material'?'재료비':stage=='removal'?'철거비':'설치비',
        quantity:measuredQuantity??0,unitPrice:rate??0,
        materialUnitPrice:costKind=='material'?rate??0:0,

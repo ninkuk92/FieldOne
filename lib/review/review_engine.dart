@@ -120,12 +120,12 @@ String exportReviewCsv(ReviewSnapshot data){
   String safe(String s){
     var value=s.replaceAll('\r',' ').replaceAll('\n',' ');
     if(RegExp(r'^\s*[=+@-]').hasMatch(value))value="'$value";
-    return '"' + value.replaceAll('"','""') + '"';
+    return '"${value.replaceAll('"', '""')}"';
   }
   final rows=<List<String>>[
     ['분야','시설/설비ID','시설/설비명','검토내용','구분'],
     for(final x in data.findings)
       [x.trade,x.recordId,x.title,x.message,x.severity],
   ];
-  return '\uFEFF' + rows.map((x)=>x.map(safe).join(',')).join('\r\n') + '\r\n';
+  return '\uFEFF${rows.map((x)=>x.map(safe).join(',')).join('\r\n')}\r\n';
 }

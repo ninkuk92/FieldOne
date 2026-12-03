@@ -25,8 +25,8 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
   String get _key=>'electrical_work_v1_${widget.projectId}';
   @override
   void initState(){super.initState();_load();}
-  void _msg(String text){if(mounted)ScaffoldMessenger.of(context)
-    .showSnackBar(SnackBar(content:Text(text)));}
+  void _msg(String text){if(mounted){ScaffoldMessenger.of(context)
+    .showSnackBar(SnackBar(content:Text(text)));}}
   Future<void> _load() async {
     try{
       final prefs=await SharedPreferences.getInstance();
@@ -81,12 +81,12 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
             decoration:const InputDecoration(labelText:'공종'),
             items:workKinds.entries.map((e)=>DropdownMenuItem(
               value:e.key,child:Text(e.value))).toList(),
-            onChanged:old==null?(x){if(x!=null)refresh(() {
+            onChanged:old==null?(x){if(x!=null){refresh(() {
               kind=x;
               selectedSpec=electricalWorkSpecsFor(kind).first;
               spec.clear(); allowance.clear(); term.clear(); removal.clear();
               q.text='1'; error='';
-            });}:null),
+            });}}:null),
           DropdownButtonFormField<String>(initialValue:action,isExpanded:true,
             decoration:const InputDecoration(labelText:'조치계획'),
             items:workActions.entries.map((e)=>DropdownMenuItem(
@@ -392,8 +392,8 @@ class ElectricalIntegratedExportButton extends StatefulWidget {
 }
 class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedExportButton> {
   bool busy=false;
-  void _toast(String s){if(mounted)ScaffoldMessenger.of(context)
-    .showSnackBar(SnackBar(content:Text(s)));}
+  void _toast(String s){if(mounted){ScaffoldMessenger.of(context)
+    .showSnackBar(SnackBar(content:Text(s)));}}
   Future<void> _preview() async {
     final prefs=await SharedPreferences.getInstance();
     final panelsRaw=prefs.getString('electrical_panel_v1_${widget.projectId}');

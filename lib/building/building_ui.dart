@@ -37,8 +37,8 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
   @override
   void initState(){super.initState();_load();}
   void _message(String value){
-    if(mounted)ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content:Text(value)));
+    if(mounted){ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content:Text(value)));}
   }
   Future<void> _load() async {
     try {
@@ -115,12 +115,12 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 decoration:const InputDecoration(labelText:'건축 공종'),
                 items:buildingKinds.map((e)=>DropdownMenuItem(value:e.id,
                   child:Text('${e.name} (${e.unit})'))).toList(),
-                onChanged:old!=null?null:(v){if(v!=null)refresh((){
+                onChanged:old!=null?null:(v){if(v!=null){refresh((){
                   kindId=v;defect=buildingDefectsFor(v).first;
                   method=buildingMethodsFor(v,defect).first;
                   direct=false;length.clear();width.clear();quantity.clear();
                   crackWidth.clear();deduction.text='0';
-                });}),
+                });}}),
               TextField(controller:surveyNo,decoration:const InputDecoration(
                 labelText:'조사번호 (예: 1, 2, 3)')),
               TextField(controller:facility,decoration:const InputDecoration(
@@ -135,9 +135,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 decoration:const InputDecoration(labelText:'손상 유형'),
                 items:visibleDefects.map((e)=>DropdownMenuItem(value:e,
                   child:Text(e))).toList(),
-                onChanged:(v){if(v!=null)refresh((){
+                onChanged:(v){if(v!=null){refresh((){
                   defect=v;method=buildingMethodsFor(kindId,defect).first;
-                });}),
+                });}}),
               DropdownButtonFormField<String>(
                 key:ValueKey('building-method-$kindId-$defect-$method'),
                 initialValue:method,isExpanded:true,

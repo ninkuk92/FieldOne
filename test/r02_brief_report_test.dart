@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xml/xml.dart';
-import '../lib/main.dart';
-import '../lib/hwpx_exporter.dart';
+import 'package:field_report_mvp/main.dart';
+import 'package:field_report_mvp/hwpx_exporter.dart';
 
 void main() {
   final day = DateTime(2026, 10, 12);

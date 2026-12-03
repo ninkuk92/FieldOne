@@ -62,11 +62,11 @@ BuildingQuantityResult calculateBuildingQuantity(BuildingSurveyItem x){
       }else if(x.deductionM2.isFinite&&x.deductionM2>=0){
         final net=x.lengthM!*x.widthM!-x.deductionM2;
         if(net<=0){issues.add('개구부 공제면적이 실측 면적 이상입니다.');}
-        else physical=net*x.count;
+        else {physical=net*x.count;}
       }
     }else if(kind.measure=='linear'){
-      if(!_positive(x.lengthM))issues.add('길이 공종: 실측 길이(m) 입력 필요');
-      else physical=x.lengthM!*x.count;
+      if(!_positive(x.lengthM)){issues.add('길이 공종: 실측 길이(m) 입력 필요');}
+      else {physical=x.lengthM!*x.count;}
     }else if(kind.measure=='each'){
       physical=x.count.toDouble();
     }
@@ -90,8 +90,8 @@ BuildingQuantityResult calculateBuildingQuantity(BuildingSurveyItem x){
     removal=physical;
     if(x.removalQuantity!=null)issues.add('철거만 선택 시 별도 철거수량 중복 입력 금지');
   }else if(x.operation=='replace'){
-    if(!_positive(x.removalQuantity))issues.add('교체 공종의 기존 철거수량 별도 실측 필요');
-    else removal=x.removalQuantity;
+    if(!_positive(x.removalQuantity)){issues.add('교체 공종의 기존 철거수량 별도 실측 필요');}
+    else {removal=x.removalQuantity;}
   }else if(x.removalQuantity!=null){
     issues.add('신규/보수 공종에는 별도 철거수량을 입력하지 않음');
   }

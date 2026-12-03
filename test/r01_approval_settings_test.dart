@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/main.dart';
+import 'package:field_report_mvp/main.dart';
 
 void main() {
   test('new R01 defaults keep legacy approval', () {
