@@ -1,21 +1,19 @@
 # BUILD147 인수인계 (최신 - Gemini)
 - 작업자(AI): Gemini
 - 기준 버전 / 커밋 SHA: BUILD146 (`0.9.6+146`) / `4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95`
-- 최종 후보 버전 / 권장 브랜치: BUILD147 (`0.9.6+147`) / `ai/gemini/build147-validation`
-- 수정 파일: `lib/main.dart`, `lib/review/review_ui.dart`, `pubspec.yaml`, `BUILD147_APK_BUILDER.ps1`, `00_START_APK_BUILD.cmd`, `01_FINAL_UPDATE_APK_BUILD.cmd`, `VALIDATE_SOURCE_6_PASSES.py`, `AGENTS.md`, `HANDOVER.md`, `CHANGELOG.md`, `KNOWN_ISSUES.md`, `BUILD147_VALIDATION_REPORT.txt`
-- 수정 내용:
-  - `unnecessary_import` 경고 2건(`lib/main.dart`, `lib/review/review_ui.dart`의 `dart:typed_data`) 제거.
-  - `unused_element` 경고 3건(`lib/main.dart`의 `_specPowerKw`, `_conveyorWeightTonFromName`, `_showReport`) 제거.
-  - 앱 표시 버전, `pubspec.yaml`, Windows 빌더(`BUILD147_APK_BUILDER.ps1`), `.cmd` 및 `VALIDATE_SOURCE_6_PASSES.py` 버전 동기화.
+- 최종 후보 버전 / 권장 브랜치: BUILD147 (`0.9.6+147`) / `ai/gemini/build147-validation` (PR #5: `https://github.com/ninkuk92/FieldOne/pull/5`)
+- 주요 검증 커밋: `ed61094c12843952baa9615b8d2d359429975826`
+- 수정 파일:
+  - 버전/빌드/검증/문서: `pubspec.yaml`, `BUILD147_APK_BUILDER.ps1`, `00_START_APK_BUILD.cmd`, `01_FINAL_UPDATE_APK_BUILD.cmd`, `VALIDATE_SOURCE_6_PASSES.py`, `AGENTS.md`, `HANDOVER.md`, `CHANGELOG.md`, `KNOWN_ISSUES.md`, `BUILD147_VALIDATION_REPORT.txt`
+  - Dart 정적 분석(85건 -> 0건) 수정: `lib/main.dart`, `lib/review/review_ui.dart`, `lib/review/review_engine.dart`, `lib/price_catalog.dart`, `lib/discipline_export_adapter.dart`, `lib/building/building_cost.dart`, `lib/building/building_rules.dart`, `lib/building/building_ui.dart`, `lib/electrical/panel_pricing.dart`, `lib/electrical/panel_ui.dart`, `lib/electrical/work_pricing.dart`, `lib/electrical/work_ui.dart`, `test/electrical_draft_test.dart`, `test/electrical_panel_test.dart`, `test/r01_approval_settings_test.dart`, `test/r02_brief_report_test.dart`, `test/r03_multi_facility_test.dart`
 - 검증 결과:
   - 1차(소스 구조·의존성·원본 양식 무결성): PASS (`VALIDATE_SOURCE_6_PASSES.py` 6/6, `check_collaboration.py`, `check_update.py` 26건, `check_ci.py` 15건, `assets/hwpx/*.hwpx` SHA-256 불변 확인)
-  - 2차(Flutter 정적 분석/컴파일): 부분 수행 (Python 정적 감사로 중복 import 2건·미사용 private 함수 3건 수정 완료. 단, 샌드박스 내 Flutter SDK 실행 불가로 `flutter analyze`/`flutter pub get` NOT RUN)
-  - 3차(자동 테스트·회귀 검증): NOT RUN (Flutter SDK 미지원; 코드 레벨 회귀 점검 완료)
+  - 2차(Flutter 정적 분석/컴파일): PASS (CI Run `47023538808` — `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings`: **No issues found!** 0 error / 0 warning / 0 info)
+  - 3차(자동 테스트·회귀 검증): PASS (CI Run `47023538808` — `flutter test --no-pub`: **204 tests passed**)
   - 4차(HWPX·Excel 출력 및 금액 검증): PASS (전기·건축 샘플 HWPX XML/패키지 검증 및 Excel 10시트 LibreOffice Calc 수식 재계산 오류 0건, 총괄표-순공사비 금액 100% 일치 확인)
-  - 5차(APK 빌드·패키지명·서명): NOT RUN (Flutter/Android SDK 및 원본 서명키 부재)
-  - 6차(업데이트·백업·데이터 보존): 정적 PASS (`check_update.py` 26건 및 `FieldOne-Releases` 공개 저장소 0건 확인; 실기기 Android 검증 NOT RUN)
-  - 7차(최종 수정 후 재검증): 오프라인 스크립트 4종 전체 PASS
-- 미해결/미완료: GitHub 비공개 저장소 푸시·PR 생성, `flutter analyze`/`test`/`build apk`, 실기기 Android 업데이트 및 원본 서명 검증.
+  - 5차(테스트 APK 빌드·패키지·자산 번들): PASS (CI Run `47025897616` `workflow_dispatch` `build_apk=true`, `target_abi=universal` -> `FieldOne-test-apk-universal-47025897616` / `app-debug.apk` 162,764,346 bytes, SHA-256 `ddb1efebe1b19e971f0bd0d4bff7bd5af813043c6fd42b70ad46ce72cddd2471`, ABI `arm64-v8a/armeabi-v7a/x86_64`, 원본 HWPX 7종·`krc_ci.png`·`price_catalog_2026.json` 포함 확인. 단, 테스트 디버그 서명(`.notebooktest`)이며 정식 릴리스 서명은 미수행)
+  - 6차(업데이트·백업·데이터 보존): 정적 PASS (`check_update.py` 26건, `update_service_test.dart` 및 `FieldOne-Releases` 공개 저장소 0건 확인; 실기기 Android 설치/업데이트 검증 NOT RUN)
+- 미해결/미완료: Android 실기기 설치·업데이트·카카오 위성도 실동작 검증, 사용자 승인 후 `main` 병합 및 원본 서명키를 이용한 정식 APK 릴리스.
 
 # BUILD145 인수인계 (최신)
 - BUILD144 ZIP 기준, CI 속도 최적화만 변경. 앱 업무 로직·Android 설치/백업 및 자산 보존.

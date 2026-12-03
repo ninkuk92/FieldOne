@@ -1,7 +1,8 @@
 ## BUILD147 (0.9.6+147)
-- 불필요한 `dart:typed_data` 중복 import 제거 (`lib/main.dart`, `lib/review/review_ui.dart`).
-- 미사용 private 함수 3건 제거 (`_specPowerKw`, `_conveyorWeightTonFromName`, `_showReport`).
+- `lib/main.dart`, `lib/review/review_ui.dart`에 `dart:typed_data` import 복원(`Uint8List` 컴파일 오류 25건 해소) 및 미사용 private 함수 3건 제거.
+- `flutter analyze` 경고 18건(`unnecessary_null_comparison`, `invalid_null_aware_operator`, `dead_code`) 및 정보 39건(`curly_braces_in_flow_control_structures`, `dangling_library_doc_comments`, `use_super_parameters`, `unnecessary_brace_in_string_interps`, `unnecessary_underscores`, `prefer_interpolation_to_compose_strings`, `avoid_relative_lib_imports`) 전수 수정 → **0 issues**.
 - BUILD147 버전 동기화 (`pubspec.yaml`, `lib/main.dart`, `BUILD147_APK_BUILDER.ps1`, `.cmd`, `VALIDATE_SOURCE_6_PASSES.py`).
+- GitHub Actions CI (`47023538808`: 204 tests passed) 및 수동 테스트 APK 빌드 (`47025897616`: universal debug APK) 완료.
 - 전기·건축 HWPX R02 출력 샘플 및 Excel 10시트 LibreOffice Calc 수식·금액 교차 검증 완료.
 - 기계 HWPX/Excel 원본 양식, 기존 기능, 단가 원본, 업데이트 보안 정책 변경 없음.
 

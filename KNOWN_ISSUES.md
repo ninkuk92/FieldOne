@@ -1,6 +1,7 @@
 ## BUILD147
-- 샌드박스 환경 제약(Flutter/Android SDK 실행 불가, 비공개 GitHub 저장소 인증 부재, 원본 서명키 미제공)으로 `flutter analyze`, `flutter test`, `flutter build apk`, GitHub Actions 수동 실행 및 Android 실기기 업데이트 검증은 미실행 상태임.
-- Python 정적 감사 기준 `dart:typed_data` 중복 import 2건과 미사용 private 함수 3건은 제거했으나, 기존 CI에서 보고된 나머지 경고/정보 항목은 `flutter analyze --no-pub` 실행 환경에서 최종 확인 필요.
+- GitHub Actions CI(`47023538808`, `47025897616`)에서 `flutter analyze` 0 issues, `flutter test` 204 tests passed, universal 테스트 APK(`app-debug.apk`, `.notebooktest`) 빌드까지 완료함.
+- Android 실기기에서의 앱 설치·업데이트(`PackageManager` 서명 비교 포함)·카카오 위성도·이메일 첨부 실동작은 실기기 부재로 미실행 상태임.
+- 정식 배포 APK는 `main` 병합 승인 및 원본 서명키(`release.yml` protected environment) 구성 후 별도 진행 필요.
 
 ## BUILD145 추가 확인사항
 - 실제 GitHub CI 첫 실행 및 캐시 재사용 속도 측정 미완료. Flutter/Android 환경 없음.
