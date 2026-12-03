@@ -1,3 +1,22 @@
+# BUILD147 인수인계 (최신 - Gemini)
+- 작업자(AI): Gemini
+- 기준 버전 / 커밋 SHA: BUILD146 (`0.9.6+146`) / `4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95`
+- 최종 후보 버전 / 권장 브랜치: BUILD147 (`0.9.6+147`) / `ai/gemini/build147-validation`
+- 수정 파일: `lib/main.dart`, `lib/review/review_ui.dart`, `pubspec.yaml`, `BUILD147_APK_BUILDER.ps1`, `00_START_APK_BUILD.cmd`, `01_FINAL_UPDATE_APK_BUILD.cmd`, `VALIDATE_SOURCE_6_PASSES.py`, `AGENTS.md`, `HANDOVER.md`, `CHANGELOG.md`, `KNOWN_ISSUES.md`, `BUILD147_VALIDATION_REPORT.txt`
+- 수정 내용:
+  - `unnecessary_import` 경고 2건(`lib/main.dart`, `lib/review/review_ui.dart`의 `dart:typed_data`) 제거.
+  - `unused_element` 경고 3건(`lib/main.dart`의 `_specPowerKw`, `_conveyorWeightTonFromName`, `_showReport`) 제거.
+  - 앱 표시 버전, `pubspec.yaml`, Windows 빌더(`BUILD147_APK_BUILDER.ps1`), `.cmd` 및 `VALIDATE_SOURCE_6_PASSES.py` 버전 동기화.
+- 검증 결과:
+  - 1차(소스 구조·의존성·원본 양식 무결성): PASS (`VALIDATE_SOURCE_6_PASSES.py` 6/6, `check_collaboration.py`, `check_update.py` 26건, `check_ci.py` 15건, `assets/hwpx/*.hwpx` SHA-256 불변 확인)
+  - 2차(Flutter 정적 분석/컴파일): 부분 수행 (Python 정적 감사로 중복 import 2건·미사용 private 함수 3건 수정 완료. 단, 샌드박스 내 Flutter SDK 실행 불가로 `flutter analyze`/`flutter pub get` NOT RUN)
+  - 3차(자동 테스트·회귀 검증): NOT RUN (Flutter SDK 미지원; 코드 레벨 회귀 점검 완료)
+  - 4차(HWPX·Excel 출력 및 금액 검증): PASS (전기·건축 샘플 HWPX XML/패키지 검증 및 Excel 10시트 LibreOffice Calc 수식 재계산 오류 0건, 총괄표-순공사비 금액 100% 일치 확인)
+  - 5차(APK 빌드·패키지명·서명): NOT RUN (Flutter/Android SDK 및 원본 서명키 부재)
+  - 6차(업데이트·백업·데이터 보존): 정적 PASS (`check_update.py` 26건 및 `FieldOne-Releases` 공개 저장소 0건 확인; 실기기 Android 검증 NOT RUN)
+  - 7차(최종 수정 후 재검증): 오프라인 스크립트 4종 전체 PASS
+- 미해결/미완료: GitHub 비공개 저장소 푸시·PR 생성, `flutter analyze`/`test`/`build apk`, 실기기 Android 업데이트 및 원본 서명 검증.
+
 # BUILD145 인수인계 (최신)
 - BUILD144 ZIP 기준, CI 속도 최적화만 변경. 앱 업무 로직·Android 설치/백업 및 자산 보존.
 - main 조회 결과 BUILD141. 아직 이 후보를 GitHub에 반영하지 않음. 전체 소스 별도 브랜치 반영 후 PR 필요.

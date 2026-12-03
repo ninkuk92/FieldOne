@@ -1,0 +1,124 @@
+FieldOne BUILD147 (0.9.6+147) 자체 검증 보고서
+작성자: Gemini (공동개발자)
+기준 커밋 SHA: 4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95 (ai/chatgpt/build146-integration)
+권장 작업 브랜치: ai/gemini/build147-validation
+
+======================================================================
+[차수별 자체 검증 요약]
+1차 (소스 구조, 의존성, 원본 양식 무결성): PASS
+- VALIDATE_SOURCE_6_PASSES.py 6/6 PASS
+- check_collaboration.py PASS
+- 기계 HWPX 원본 7종, krc_ci.png, price_catalog_2026.json SHA-256 불변 확인
+
+2차 (Flutter 정적 분석 및 컴파일 오류): PARTIAL (오프라인 정적 개선 완료 / SDK 미실행)
+- Python 정적 감사 결과 unnecessary_import 2건(lib/main.dart, lib/review/review_ui.dart의 dart:typed_data) 및 unused_element 3건(_specPowerKw, _conveyorWeightTonFromName, _showReport) 제거.
+- DropdownButtonFormField는 이미 initialValue 적용 확인.
+- 샌드박스 내 Flutter SDK 실행 불가로 flutter pub get / flutter analyze --no-pub NOT RUN.
+
+3차 (전체 자동 테스트 및 기존 기능 회귀 검증): NOT RUN (Flutter SDK 미지원)
+- 코드 레벨 회귀 점검 완료: 기계/펌프/수문/밸브/제진기/컨베이어, 전기 배전반·케이블 할증, 건축 공종·방화문, 준설·구조물, 조사그룹, 카카오 위성도, 사진 30장(최대 추가 58장) 제한, SafeArea/하단 네비게이션 여백, HWPX/Excel 저장·이메일 공유 경로 유지 확인.
+- flutter test --no-pub 실제 실행은 GitHub Actions 또는 로컬 Flutter 환경 필요.
+
+4차 (HWPX·Excel 출력 및 금액 비교): PASS (샘플 생성 및 LibreOffice Calc 수식 재계산 검증)
+- 전기·건축 HWPX R02 샘플 생성 및 XML/패키지 검증 PASS (조사번호별 독립 섹션, 결재란 지사장 귀하/담당, 사진대지, 첫 페이지 공백 방지, 미치환 변수 0건).
+- 전기·건축 Excel 10시트 샘플 생성 및 LibreOffice Calc 수식 재계산 오류 0건:
+  * 전기통합 샘플: 재료비 6,192,500원, 직접노무비 2,500,000원, 직접경비 180,000원, 총계 13,453,000원 (미확정 1건 제외, 배전반 구성품 합산, 케이블 할증 5% 반영).
+  * 건축보수 샘플: 재료비 1,120,000원, 직접노무비 1,350,000원, 직접경비 240,000원, 총계 4,526,000원 (미확정 1건 제외).
+
+5차 (APK 빌드, 패키지명 및 서명 검증): NOT RUN (Flutter/Android SDK 및 원본 서명키 부재)
+- android/app/build.gradle.kts 확인: debug(.notebooktest 분리), release(원본 applicationId com.example.field_report_mvp 및 fieldReportShared 서명 필수).
+- CI 검사 scripts/check_ci.py 15건 PASS.
+
+6차 (업데이트, 백업 및 데이터 보존): 정적 PASS / 실기기 NOT RUN
+- scripts/check_update.py 26건 PASS.
+- ninkuk92/FieldOne-Releases 공개 저장소 조회 결과 현재 릴리스 0건 확인.
+- 실기기 다운로드/서명일치/설치/복원 검증은 Android 실기기 환경 필요.
+
+7차 (최종 수정 후 전체 재검증): 오프라인 게이트 전체 PASS
+======================================================================
+
+[1. VALIDATE_SOURCE_6_PASSES.py]
+1/6 resources & HWPX package: PASS
+2/6 Dart imports, modules & test inventory: PASS
+3/6 survey navigation, bottom insets & building/pump coverage: PASS
+4/6 per-survey maps, backup & non-destructive restores: PASS
+5/6 2026 unit prices & legacy pump labor provenance: PASS
+6/6 safe photo delete & strict Windows APK build gate: PASS
+STATIC PASS
+
+[2. scripts/check_collaboration.py]
+PASS: app displayed version
+PASS: Windows builder version
+PASS: 00_START_APK_BUILD.cmd version
+PASS: 01_FINAL_UPDATE_APK_BUILD.cmd version
+PASS: building report scope and group getter
+PASS: building UI test label
+PASS: AGENTS.md
+PASS: HANDOVER.md
+PASS: CHANGELOG.md
+PASS: KNOWN_ISSUES.md
+PASS: .github/pull_request_template.md
+PASS: android/gradlew
+PASS: android/gradle/wrapper/gradle-wrapper.jar
+PASS: fieldone_updates_deploy/fieldone-updates/latest.json disabled
+PASS: update_distribution_template/fieldone-updates/latest.json disabled
+PASS: no APK or signing material in source
+Static consistency only; Flutter analyze/test/build still required.
+
+[3. scripts/check_update.py]
+PASS: version display
+PASS: foreground timer and disposal
+PASS: resume recheck
+PASS: home only and modal update
+PASS: retry and atomic APK write
+PASS: APK checksum/size
+PASS: manual HTTPS redirects
+PASS: stable channel only
+PASS: backup before install
+PASS: all preference records snapshot
+PASS: private archive, CRC and retention
+PASS: native certificate/package/version guard
+PASS: Android installation approval
+PASS: installer permission declared
+PASS: test package separate
+PASS: crypto locked direct dependency
+PASS: approved release and CI dependency
+PASS: release signature and package checks
+PASS: test/sign/publish order
+PASS: draft then publish
+PASS: no app distribution credential
+PASS: executable manifest hash and size fixture
+PASS: manifest URL matches client
+PASS: reject wrong package
+PASS: reject wrong version
+PASS: reject wrong version name
+26 offline assertions/fixture checks passed. Flutter/Android runtime not exercised.
+
+[4. scripts/check_ci.py]
+PASS: PR and main verification only
+PASS: manual APK input
+PASS: manual guard for cache/build/upload
+PASS: independent automatic/manual concurrency
+PASS: full test gate before build
+PASS: all three offline checks plus CI check
+PASS: Flutter and pub caches
+PASS: Gradle cache
+PASS: ABI choice and unknown rejected
+PASS: artifact required
+PASS: no signing secrets in test CI
+PASS: release remains manual main approval
+PASS: release full validation then signing and publishing
+PASS: signing job Gradle cache read-only
+PASS: production protection and cleanup
+15 CI source assertions passed; real CI not run.
+
+[5. 보호 원본 자산 SHA-256]
+5d4f2b2a35b98f727d68b7ea425ec669e4871a5477d9ab0575f13037bc9254f0  assets/hwpx/electric_weir.hwpx
+5ae3689066dcc5336ecce64a07a16f7bb2b07ee02b8622c09f807cf0ff7fb598  assets/hwpx/gate.hwpx
+29655bba85792b2b466d1dda50019c8526b960cfe92d858b2ba3438552f10714  assets/hwpx/pump.hwpx
+93c30ba478bc8ba562363a777a4a0e59cfac9117bf129505578762c97befc530  assets/hwpx/screen.hwpx
+9ddba25668eef7beddd03f07c940a7ab23a3934a9b2074c5e160b811a0456eec  assets/hwpx/steel.hwpx
+b52d956666cddf629ede742173e5b633cd49b38e0b2d901d8dbf67a56da4493c  assets/hwpx/valve_pipe.hwpx
+68d43faa974bc182a2398ac928772fb35b3e47ad7c890e69b11c8dfae974e574  assets/hwpx/weir_gate.hwpx
+9d6427adbe1b68e40d9b4027c7c72f2c302aa1d072dace4394aa1f0c7742e551  assets/branding/krc_ci.png
+fe03f6cc3d827db454257d70e26fbd525262c3c7adc53112629347bd50fddc6c  assets/data/price_catalog_2026.json

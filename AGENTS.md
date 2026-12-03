@@ -1,3 +1,8 @@
+## BUILD147 — Gemini 검증 및 정적 개선 후보
+- 기준: `ai/chatgpt/build146-integration` (`4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95`).
+- 불필요한 `dart:typed_data` 중복 import 2건 및 미사용 private 함수 3건(`_specPowerKw`, `_conveyorWeightTonFromName`, `_showReport`) 제거, 버전 `0.9.6+147` 동기화.
+- 기계 HWPX/Excel 원본 양식 및 단가/조사 스키마 변경 없음. GitHub CI(`flutter.yml`) 및 실기기 검증은 비공개 저장소 권한/서명키 확인 후 수행.
+
 ## BUILD145 CI 규칙
 PR/main push는 정적 검사 및 Flutter 전체 analyze/test. APK는 Actions → FieldOne CI → Run workflow에서 별도 요청. 검증 단계 4는 생략이 아니라 APK 요청 시 필수이며, 정식 배포는 기존 전체 게이트 유지. AI 작업은 PR을 열어 검증한다.
 

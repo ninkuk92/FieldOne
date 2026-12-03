@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:excel/excel.dart' as xls;
@@ -1701,12 +1700,6 @@ class EstimateService {
     return double.tryParse(match?.group(1) ?? match?.group(2) ?? '') ?? 0;
   }
 
-  static double _specPowerKw(String value) {
-    final match = RegExp(r'(\d+(?:\.\d+)?)\s*(?:kw|㎾)', caseSensitive: false)
-        .firstMatch(value.replaceAll(',', ''));
-    return double.tryParse(match?.group(1) ?? '') ?? 0;
-  }
-
   static double _specHeadM(String value) {
     final normalized = value.replaceAll(' ', '').replaceAll(',', '');
     final labeled = RegExp(r'(?:h\s*=\s*|\*)(\d+(?:\.\d+)?)m', caseSensitive: false)
@@ -1795,12 +1788,6 @@ class EstimateService {
   static double _conveyorLengthMFromSpec(String value) {
     final text = value.replaceAll(' ', '');
     final match = RegExp(r'[x×*](\d+(?:\.\d+)?)m', caseSensitive: false).firstMatch(text);
-    return double.tryParse(match?.group(1) ?? '') ?? 0;
-  }
-
-  static double _conveyorWeightTonFromName(String value) {
-    final match = RegExp(r'중량\s*(\d+(?:\.\d+)?)\s*ton', caseSensitive: false)
-        .firstMatch(value);
     return double.tryParse(match?.group(1) ?? '') ?? 0;
   }
 
@@ -9818,7 +9805,7 @@ class _ProjectListPageState extends State<ProjectListPage>
     padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
     child: Card(child: Column(mainAxisSize: MainAxisSize.min, children: [ListTile(
       leading: Icon(_availableUpdate == null ? Icons.system_update_alt : Icons.new_releases),
-      title: const Text('앱 업데이트 · 현재 버전: 0.9.6+146', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      title: const Text('앱 업데이트 · 현재 버전: 0.9.6+147', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       subtitle: Text(_checkingUpdates ? '최신 버전 확인 중…' : _updateStatus, style: const TextStyle(fontSize: 11)),
       trailing: TextButton(onPressed: _checkingUpdates || _installingUpdate ? null : _openUpdatePage,
         child: Text(_availableUpdate == null ? '확인' : '업데이트')),
@@ -15505,11 +15492,6 @@ Future<String?> _textDialog(
       ),
     ),
   );
-}
-
-void _showReport(BuildContext context, Project p) {
-  final text = buildReport(p);
-  _preview(context, '출장복명서 미리보기', text);
 }
 
 void _showSiteBoq(BuildContext context, SiteRecord s) {
