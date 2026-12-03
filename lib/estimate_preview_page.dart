@@ -56,8 +56,8 @@ class EstimatePreviewPage extends StatelessWidget {
     final indirectLabor = (directLabor * 0.191).roundToDouble();
     final laborSubtotal = directLabor + indirectLabor;
     final directTotal = materialSum + directLabor + directExpense;
-    final insurance = (laborSubtotal * (0.0356 + 0.0101 + 0.03595 + 0.0475 + 0.023 + 0.0009))
-            .roundToDouble() +
+    final insurance = [0.0356, 0.0101, 0.03595, 0.0475, 0.023, 0.0009]
+            .fold<double>(0, (sum, rate) => sum + (laborSubtotal * rate).roundToDouble()) +
         ((laborSubtotal * 0.03595).roundToDouble() * 0.1314).roundToDouble() +
         ((materialSum + directLabor) * 0.0311).roundToDouble() +
         (directTotal * 0.00006).roundToDouble() +
@@ -80,6 +80,8 @@ class EstimatePreviewPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (lines.any((e) => e.amount == null && e.status != '제외'))
+                    const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('미확정 항목은 합계에서 제외됩니다. 현재 금액은 잠정 금액입니다.', style: TextStyle(color: Colors.deepOrange))),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),

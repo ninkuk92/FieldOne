@@ -1,13 +1,14 @@
 name: field_report_mvp
 description: 오픈소스 현장조사 출장복명서 및 엑셀 내역서 앱
 publish_to: 'none'
-version: 0.9.6+141
+version: 0.9.6+147
 environment:
   sdk: '>=3.9.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  crypto: 3.0.8
   excel: 4.0.6
   file_saver: 0.4.0
   shared_preferences: 2.5.5

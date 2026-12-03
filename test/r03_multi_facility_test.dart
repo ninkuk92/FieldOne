@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/main.dart';
-import '../lib/hwpx_exporter.dart';
+import 'package:field_report_mvp/main.dart';
+import 'package:field_report_mvp/hwpx_exporter.dart';
 
 void main() {
   final date = DateTime(2026, 10, 12);

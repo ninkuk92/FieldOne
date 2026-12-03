@@ -44,7 +44,7 @@ BuildingEstimate calculateBuildingEstimate(BuildingSurveyItem item){
     if(inputs.containsKey(entry.stage)){
       issues.add('같은 공종 단가 중복: ${entry.stage}');duplicates.add(entry.stage);
     }
-    else inputs[entry.stage]=entry;
+    else {inputs[entry.stage]=entry;}
     if(!const ['material','installation','removal','waste','transport','scaffold'].contains(entry.stage)){
       issues.add('알 수 없는 건축 단가 단계: ${entry.stage}');
     }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:field_report_mvp/building/building_ui.dart';
+import 'package:field_report_mvp/building/building_models.dart';
+import 'package:field_report_mvp/discipline_report.dart';
 import 'package:field_report_mvp/electrical/work_ui.dart';
 
 void main() {
@@ -12,7 +14,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home:BuildingSurveyPage(
       projectId:'test-building-135',projectTitle:'현장 검증')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('건축 조사번호·시설·손상부위 등록'));
+    await tester.ensureVisible(find.text('건축 조사 등록'));
+    await tester.tap(find.text('건축 조사 등록'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
@@ -28,6 +31,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<DropdownButtonFormField<String>>(fields.at(2)).initialValue,'표면 피복');
     expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('BUILD143: building report is scoped to the selected survey', (tester) async {
+    const projectId = 'building-report-143';
+    BuildingSurveyItem item(String id, String surveyNo) => BuildingSurveyItem(
+      id: id, surveyNo: surveyNo, kindId: 'waterproof_coat',
+      facility: '시설 $surveyNo', position: '옥상', specification: '우레탄',
+      defect: '누수·백화', method: '우레탄 도막', scope: 'partial',
+      operation: 'repair', count: 1, lengthM: 2, widthM: 2,
+    );
+    SharedPreferences.setMockInitialValues({
+      'building_survey_v1_$projectId': BuildingSurveyCollection(
+        projectId: projectId, items: [item('a', '1'), item('b', '2')],
+      ).encode(),
+    });
+    await tester.pumpWidget(const MaterialApp(home: BuildingSurveyPage(
+      projectId: projectId, projectTitle: '조사 분리 검증',
+    )));
+    await tester.pumpAndSettle();
+    final group = find.byKey(const ValueKey('building-survey-1'));
+    final button = find.descendant(of: group, matching: find.text('복명서 만들기'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final page = tester.widget<DisciplineReportPage>(find.byType(DisciplineReportPage));
+    expect(page.rows.map((r) => r.indexLabel).toList(), ['1']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('BUILD135: switching to power cable presents selectable specs', (tester) async {

@@ -1,0 +1,111 @@
+name: FieldOne stable release (approved only)
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: '정식 배포 변경사항 (사용자에게 표시)'
+        required: true
+        type: string
+      public_distribution_approved:
+        description: 'APK에 포함된 자료의 외부 공개를 승인했습니까?'
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: fieldone-stable-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && inputs.public_distribution_approved == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 VALIDATE_SOURCE_6_PASSES.py
+          python3 scripts/check_collaboration.py
+          python3 scripts/check_update.py
+          python3 scripts/check_ci.py
+          chmod +x android/gradlew
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - id: sdk
+        run: echo "version=$(tr -d '\r\n' < .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.sdk.outputs.version }}
+          cache: true
+          pub-cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+      - run: flutter test --no-pub
+      - uses: gradle/actions/setup-gradle@v4
+      - run: flutter build apk --debug --no-pub
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FieldOne-test-before-stable-${{ github.run_id }}
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: fieldone-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - id: sdk
+        run: echo "version=$(tr -d '\r\n' < .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.sdk.outputs.version }}
+          cache: true
+          pub-cache: true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Prepare original signing key in temporary runner
+        env:
+          KEY_B64: ${{ secrets.FIELDONE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.FIELDONE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FIELDONE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.FIELDONE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x android/gradlew
+          python3 scripts/prepare_release_signing.py
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --release --no-pub
+      - name: Verify package and original signing fingerprint
+        env:
+          EXPECTED_CERT: ${{ secrets.FIELDONE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_CERT"
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          tools_dir=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools_dir/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/cert.txt")
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$RUNNER_TEMP/cert.txt")" = 1
+          test "$(echo "$actual" | tr '[:upper:]' '[:lower:]' | tr -d ':')" = "$(echo "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          "$tools_dir/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          python3 scripts/release_manifest.py --apk "$apk" --badging "$RUNNER_TEMP/badging.txt" --output "$RUNNER_TEMP/fieldone-release" --notes 'verified build'
+      - name: Publish signed APK after checks (no credentials embedded)
+        env:
+          GH_TOKEN: ${{ secrets.FIELDONE_RELEASE_TOKEN }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+          RELEASE_DIR: ${{ runner.temp }}/fieldone-release
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          python3 scripts/publish_release.py
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/fieldone-original.jks"

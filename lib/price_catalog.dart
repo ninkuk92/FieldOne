@@ -109,8 +109,27 @@ class PriceCatalogEntry {
   final String note;
   final List<PriceCatalogDetail> details;
 
+  String get effectiveSpec {
+    final trimmed = spec.trim();
+    if (trimmed.isNotEmpty &&
+        !RegExp(r'^(kW|㎾)\s*(이하|초과)?$', caseSensitive: false)
+            .hasMatch(trimmed)) {
+      return trimmed;
+    }
+    if (details.isNotEmpty) {
+      final match = RegExp(
+        r'(\d+(?:\.\d+)?\s*(?:kW|㎾)(?:\s*(?:이하|초과))?)',
+        caseSensitive: false,
+      ).firstMatch(details.first.name);
+      if (match != null) {
+        return match.group(1)!.replaceAll('㎾', 'kW');
+      }
+    }
+    return trimmed;
+  }
+
   String get searchText => _normalize(
-        '$source $domain $kind $code $name $spec $unit $date $note',
+        '$source $domain $kind $code $name $effectiveSpec $unit $date $note',
       );
 
   factory PriceCatalogEntry.fromJson(Map<String, dynamic> json) =>
@@ -375,18 +394,7 @@ class AutoPriceMatcher {
             final useGateValveBasis = checkFormValve || expansionJoint || flexibleFlange ||
                 (!butterfly);
             final useButterflyBasis = butterfly;
-            final useCockBasis = false;
-
-            if (useCockBasis) {
-              if (entry.source == '2026 기계설비 일위대가' &&
-                  entry.name.replaceAll(' ', '') == '밸브및콕류설치') {
-                final distance = _diameterRangeDistance(entry.spec, targetMm);
-                if (distance >= 100000) continue;
-                score = 132 - distance;
-              } else {
-                continue;
-              }
-            } else if (useButterflyBasis) {
+            if (useButterflyBasis) {
               if (!entry.source.contains('일위대가') ||
                   !candidate.contains('버터플라이밸브') ||
                   !candidate.contains('설치')) {
@@ -1094,6 +1102,8 @@ String _normalize(String value) => value
     .toLowerCase()
     .replaceAll(RegExp(r'[\s·ㆍ,._()\[\]{}\-×x/]+'), '');
 
+enum CatalogSearchMode { all, material, labor, expense }
+
 class PriceCatalogRepository {
   PriceCatalogRepository._();
 
@@ -1117,11 +1127,50 @@ class PriceCatalogRepository {
         .toList(growable: false);
   }
 
+  static bool isHeavyEquipment(PriceCatalogEntry entry) {
+    final hay = '${entry.name} ${entry.spec} ${entry.source} ${entry.note}';
+    return hay.contains('크레인') ||
+        hay.contains('굴삭기') ||
+        hay.contains('백호') ||
+        hay.contains('카고') ||
+        hay.contains('덤프') ||
+        hay.contains('지게차') ||
+        hay.contains('트럭') ||
+        hay.contains('양중') ||
+        hay.contains('운반') ||
+        hay.contains('중장비') ||
+        hay.contains('고소작업') ||
+        hay.contains('펌프카') ||
+        hay.contains('운임') ||
+        hay.contains('임대') ||
+        entry.kind == '운임';
+  }
+
+  static bool matchesMode(PriceCatalogEntry entry, CatalogSearchMode mode) {
+    switch (mode) {
+      case CatalogSearchMode.all:
+        return true;
+      case CatalogSearchMode.material:
+        return entry.material > 0 || entry.kind == '자재';
+      case CatalogSearchMode.labor:
+        return entry.labor > 0 ||
+            entry.kind == '노임' ||
+            entry.kind == '전문일위' ||
+            entry.kind == '표준단가' ||
+            entry.kind == '시장단가';
+      case CatalogSearchMode.expense:
+        return entry.expense > 0 ||
+            entry.kind == '경비' ||
+            isHeavyEquipment(entry);
+    }
+  }
+
   List<PriceCatalogEntry> search(
     List<PriceCatalogEntry> entries, {
     required String query,
     String source = '전체',
     String domain = '전체',
+    CatalogSearchMode mode = CatalogSearchMode.all,
     int limit = 250,
   }) {
     final terms = query
@@ -1131,6 +1180,7 @@ class PriceCatalogRepository {
         .toList(growable: false);
     final results = <PriceCatalogEntry>[];
     for (final entry in entries) {
+      if (!matchesMode(entry, mode)) continue;
       if (source != '전체' && entry.source != source) continue;
       if (domain != '전체' && entry.domain != domain) continue;
       if (terms.isNotEmpty &&
@@ -1138,7 +1188,20 @@ class PriceCatalogRepository {
         continue;
       }
       results.add(entry);
-      if (results.length >= limit) break;
+      if (mode != CatalogSearchMode.expense && results.length >= limit) break;
+    }
+    if (mode == CatalogSearchMode.expense) {
+      results.sort((a, b) {
+        final aHeavy = isHeavyEquipment(a) ? 0 : 1;
+        final bHeavy = isHeavyEquipment(b) ? 0 : 1;
+        if (aHeavy != bHeavy) return aHeavy.compareTo(bHeavy);
+        final aExp = a.expense > 0 ? 0 : 1;
+        final bExp = b.expense > 0 ? 0 : 1;
+        return aExp.compareTo(bExp);
+      });
+      if (results.length > limit) {
+        return results.sublist(0, limit);
+      }
     }
     return results;
   }

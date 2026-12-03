@@ -69,7 +69,9 @@ class _ReferenceDocsPageState extends State<ReferenceDocsPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('양배수장 · 수문 참고자료')),
-      body: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
@@ -121,7 +123,7 @@ class _ReferenceDocsPageState extends State<ReferenceDocsPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '등록된 펌프 표준 보수항목 ${pumpRepairCatalogItems.length}종 · 표준품셈 4-1-6(펌프 설치/해체) 및 4-1-7(철거율 40~60%) 적용 기준',
+                        '${PumpRepairCatalog.reference} · 표준품셈 4-1-6(펌프 설치/해체) 및 4-1-7(철거율 40~60%) 적용 기준',
                         style: const TextStyle(fontSize: 12),
                       ),
                     ],
@@ -185,6 +187,7 @@ class _ReferenceDocsPageState extends State<ReferenceDocsPage> {
                       ),
           ),
         ],
+        ),
       ),
     );
   }

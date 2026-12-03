@@ -20,6 +20,7 @@ import 'package:xml/xml.dart';
 import 'cover_template_logo_asset.dart';
 import 'catalog_search_dialog.dart';
 import 'discipline_report.dart';
+import 'discipline_export_adapter.dart';
 import 'estimate_preview_page.dart';
 import 'krc_excel_standard.dart';
 import 'reference_docs_page.dart';
@@ -1045,7 +1046,7 @@ class SiteRecord {
         '$levelGaugeType수위계',
         levelGaugeForm,
         'RANGE 0.3~${_formatCompactNumber(levelGaugeRangeM)}m',
-        if (levelGaugeForm == '분리형') '${levelGaugeChannels}채널',
+        if (levelGaugeForm == '분리형') '$levelGaugeChannels채널',
       ].join(' / ');
     }
     if (isAutoDetachmentEquipment || isPipeFittingEquipment) {
@@ -1700,12 +1701,6 @@ class EstimateService {
     return double.tryParse(match?.group(1) ?? match?.group(2) ?? '') ?? 0;
   }
 
-  static double _specPowerKw(String value) {
-    final match = RegExp(r'(\d+(?:\.\d+)?)\s*(?:kw|㎾)', caseSensitive: false)
-        .firstMatch(value.replaceAll(',', ''));
-    return double.tryParse(match?.group(1) ?? '') ?? 0;
-  }
-
   static double _specHeadM(String value) {
     final normalized = value.replaceAll(' ', '').replaceAll(',', '');
     final labeled = RegExp(r'(?:h\s*=\s*|\*)(\d+(?:\.\d+)?)m', caseSensitive: false)
@@ -1794,12 +1789,6 @@ class EstimateService {
   static double _conveyorLengthMFromSpec(String value) {
     final text = value.replaceAll(' ', '');
     final match = RegExp(r'[x×*](\d+(?:\.\d+)?)m', caseSensitive: false).firstMatch(text);
-    return double.tryParse(match?.group(1) ?? '') ?? 0;
-  }
-
-  static double _conveyorWeightTonFromName(String value) {
-    final match = RegExp(r'중량\s*(\d+(?:\.\d+)?)\s*ton', caseSensitive: false)
-        .firstMatch(value);
     return double.tryParse(match?.group(1) ?? '') ?? 0;
   }
 
@@ -2609,18 +2598,18 @@ class EstimateService {
           ]);
         continue;
       }
-      if (requiresConveyorMaterial && site != null) {
+      if (requiresConveyorMaterial) {
         result = _conveyorMaterialMatch(site, catalog, item.name, item.spec, item.unit);
-      } else if (requiresTrashRakeMaterial && site != null) {
+      } else if (requiresTrashRakeMaterial) {
         result = _trashRakeMaterialMatch(site, catalog, item.name, item.spec, item.unit);
-      } else if (requiresLevelGaugeMaterial && site != null) {
+      } else if (requiresLevelGaugeMaterial) {
         result = _levelGaugeMaterialMatch(site, catalog);
-      } else if (requiresAutoDetachmentMaterial && site != null) {
+      } else if (requiresAutoDetachmentMaterial) {
         result = _autoDetachmentMaterialMatch(site, catalog);
-      } else if (requiresPipeFittingMaterial && site != null) {
+      } else if (requiresPipeFittingMaterial) {
         result = _pipeFittingMaterialMatch(site, catalog);
       }
-      if (requiresDoubleSuctionHead && site != null && site.pumpHeadM > 0) {
+      if (requiresDoubleSuctionHead && site.pumpHeadM > 0) {
         result = _doubleSuctionHeadMaterial(
           site,
           matchingCatalog,
@@ -2704,7 +2693,7 @@ class EstimateService {
               ..priceCode = '적용검토'
               ..priceSource = '견적'
               ..priceDate = '컨베이어 규격 확인 필요'
-              ..matchReason = site?.effectiveEquipmentItem.contains('경사') == true && (site?.conveyorLengthM ?? 0) != 6
+              ..matchReason = site.effectiveEquipmentItem.contains('경사') && site.conveyorLengthM != 6
                   ? '경사 컨베이어는 현재 동일 동력 6m 단가만 있어 길이 직선보간 불가 · 외삽 금지'
                   : '컨베이어 동력/길이 설계단가 범위 밖 또는 미등록'
               ..remark = '수평형은 6~10m 사이 직선보간 · STS는 재질/할증 적용검토';
@@ -2714,7 +2703,7 @@ class EstimateService {
               ..priceCode = '적용검토'
               ..priceSource = '견적'
               ..priceDate = '제진기 규격 확인 필요'
-              ..matchReason = site?.effectiveEquipmentItem.contains('유압') == true && site?.rakeStageType == '미지정'
+              ..matchReason = site.effectiveEquipmentItem.contains('유압') && site.rakeStageType == '미지정'
                   ? '유압식 제진기 2단/3단 미지정'
                   : '로타리식 제진기 B×H 설계단가 격자 범위 밖 또는 자료 없음'
               ..remark = '로타리식은 STS·설치비포함 / 유압식은 설치비별도';
@@ -2764,7 +2753,7 @@ class EstimateService {
               ..priceCode = '견적대상'
               ..priceSource = '견적'
               ..priceDate = '양정 확인 필요'
-              ..matchReason = site?.pumpHeadM == 0
+              ..matchReason = site.pumpHeadM == 0
                   ? '양흡입펌프 양정 H 미입력 · 자동단가 금지'
                   : '동일 구경의 인접 양정 단가 범위 밖 또는 자료 없음 · 외삽 금지'
               ..remark = '양정 사이값은 직선보간 · 범위 밖은 견적';
@@ -2798,7 +2787,7 @@ class EstimateService {
               ..priceCode = '견적대상'
               ..priceSource = '견적'
               ..priceDate = '설계단가 확인 필요'
-              ..matchReason = '${site?.valveStageType ?? ''} 전동 접형변 설계단가 없음 · 다른 상식으로 대체 금지'
+              ..matchReason = '${site.valveStageType} 전동 접형변 설계단가 없음 · 다른 상식으로 대체 금지'
               ..remark = '해당 상식 견적단가 확인 후 수기입력';
           } else {
             item
@@ -2829,16 +2818,16 @@ class EstimateService {
           '시중물가지와 비교할것',
         }.join(' · ');
       }
-      if (requiresConveyorMaterial && site?.equipmentMaterial == 'STS') {
+      if (requiresConveyorMaterial && site.equipmentMaterial == 'STS') {
         item.remark = <String>{
           item.remark,
           'STS 적용검토: 현재 콘베어 설계단가의 재질 명시/STS 할증 여부를 견적과 비교',
         }.where((value) => value.trim().isNotEmpty).join(' · ');
       }
-      if (requiresTrashRakeMaterial && site?.effectiveEquipmentItem.contains('로타리') == true) {
+      if (requiresTrashRakeMaterial && site.effectiveEquipmentItem.contains('로타리')) {
         item.remark = <String>{item.remark, '로타리식 STS제 · 자재단가에 설치비 포함'}.where((value) => value.trim().isNotEmpty).join(' · ');
       }
-      if (requiresAutoDetachmentMaterial && site?.diverWorkReviewRequired == true) {
+      if (requiresAutoDetachmentMaterial && site.diverWorkReviewRequired) {
         item.remark = <String>{item.remark, '잠수부 작업 적용검토'}.where((value) => value.trim().isNotEmpty).join(' · ');
       }
       if (materialOnlyRequest) {
@@ -6178,6 +6167,8 @@ class LegacyExcelExporter {
     Uint8List bytes, {
     Map<int, List<int>> horizontalPageBreaks = const <int, List<int>>{},
     bool fitEachSheetToOnePage = true,
+    String organizationName = '한국농어촌공사',
+    bool forceFormulaRecalculation = false,
   }) {
     // Windows Excel 호환성을 최우선으로 한다.
     // excel 패키지가 생성한 OOXML에는 데이터/서식만 맡기고,
@@ -6196,7 +6187,19 @@ class LegacyExcelExporter {
           ? raw
           : Uint8List.fromList(List<int>.from(raw as List));
       var updated = original;
-      if (file.name == 'xl/worksheets/_rels/sheet1.xml.rels') {
+      if (forceFormulaRecalculation && file.name == 'xl/workbook.xml') {
+        final doc = XmlDocument.parse(utf8.decode(original));
+        final root = doc.rootElement;
+        final existing = root.childElements.where((e) => e.name.local == 'calcPr').toList();
+        if (existing.isEmpty) {
+          root.children.add(XmlElement(XmlName('calcPr',root.name.prefix), [XmlAttribute(XmlName('calcMode'),'auto'),XmlAttribute(XmlName('fullCalcOnLoad'),'1'),XmlAttribute(XmlName('forceFullCalc'),'1')]));
+        } else {
+          existing.first.setAttribute('calcMode','auto');
+          existing.first.setAttribute('fullCalcOnLoad','1');
+          existing.first.setAttribute('forceFullCalc','1');
+        }
+        updated = Uint8List.fromList(utf8.encode(doc.toXmlString()));
+      } else if (file.name == 'xl/worksheets/_rels/sheet1.xml.rels') {
         var xml = utf8.decode(original);
         if (!xml.contains('Id="rIdKrcLogo"')) {
           xml = xml.replaceFirst(
@@ -6323,11 +6326,24 @@ class LegacyExcelExporter {
       output.addFile(ArchiveFile(file.name, updated.length, updated));
     }
 
-    // 8.12 표지에 있던 KRC 공사 마크를 동일한 위치(D24 부근)에 삽입한다.
+    // 지사명 길이에 맞춰 한국농어촌공사(B24:R25) 바로 왼쪽에 CI 마크를 배치한다.
+    final orgTrimmed = organizationName.trim();
+    final int logoCol;
+    final int logoColOff;
+    if (orgTrimmed.length <= 7) {
+      logoCol = 5;
+      logoColOff = 120000;
+    } else if (orgTrimmed.length <= 12) {
+      logoCol = 4;
+      logoColOff = 180000;
+    } else {
+      logoCol = 3;
+      logoColOff = 180000;
+    }
     final logoBytes = Uint8List.fromList(base64Decode(kCoverTemplateLogoPngBase64));
-    const drawingXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    final drawingXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
-        '<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>25</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+        '<xdr:oneCellAnchor><xdr:from><xdr:col>$logoCol</xdr:col><xdr:colOff>$logoColOff</xdr:colOff><xdr:row>23</xdr:row><xdr:rowOff>63500</xdr:rowOff></xdr:from>'
         '<xdr:ext cx="581025" cy="533400"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="KRC Mark"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
         '<xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
         '<xdr:spPr><a:xfrm><a:off x="600000" y="5300000"/><a:ext cx="581025" cy="533400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></xdr:spPr>'
@@ -7326,10 +7342,15 @@ class ExcelExporter {
     if (bytes == null || bytes.isEmpty) {
       throw StateError('엑셀 파일을 만들지 못했습니다.');
     }
+    final orgName = project.branchName.trim().isEmpty
+        ? '한국농어촌공사'
+        : '한국농어촌공사 ${project.branchName.trim()}지사';
     return LegacyExcelExporter._applyA4Landscape(
       Uint8List.fromList(bytes),
       horizontalPageBreaks: <int, List<int>>{4: directPageBreakRows},
       fitEachSheetToOnePage: false,
+      organizationName: orgName,
+      forceFormulaRecalculation: project is DisciplineExportProject,
     );
   }
 
@@ -7623,11 +7644,10 @@ class ExcelExporter {
     _text(sheet, 'F13', '담   당', approvalTopLeft);
     _text(sheet, 'H13', '부  장', approvalTopLeft);
     _text(sheet, 'J13', '지사장', approvalTopLeft);
-    if (project.reporter.trim().isNotEmpty) {
-      _text(sheet, 'F15', project.reporter.trim(), approvalTopLeft);
-    }
     _text(sheet, 'L13', '\n월\n\n일', approvalBoxTop);
     _text(sheet, 'M13', '결\n\n\n재', approvalBoxTop);
+    sheet.cell(xls.CellIndex.indexByString('L20')).cellStyle = approvalBoxBottom;
+    sheet.cell(xls.CellIndex.indexByString('M20')).cellStyle = approvalBoxBottom;
 
     _styleRectangle(sheet, 1, 17, 23, 24, corporationStyle);
     sheet.merge(
@@ -7659,7 +7679,6 @@ class ExcelExporter {
     final overviewTextStyle = xls.CellStyle(
       horizontalAlign: xls.HorizontalAlign.Left,
       verticalAlign: xls.VerticalAlign.Center,
-      textWrapping: xls.TextWrapping.Clip,
     );
     final overviewSectionStyle = overviewTextStyle.copyWith(boldVal: true);
 
@@ -7712,8 +7731,8 @@ class ExcelExporter {
           site.effectiveFacilityCategory,
           facilityName,
           '${site.locationNo} ${site.address}'.trim(),
-          _estimateOverviewSpecification(site),
-          site.quantity,
+          site is DisciplineExportSite ? '${site.exactSpec} / ${site.measuredUnit}' : _estimateOverviewSpecification(site),
+          site is DisciplineExportSite ? site.measuredQuantity : site.quantity,
           site.actionPlan.trim().isEmpty
               ? site.repairOpinion
               : site.actionPlan.trim(),
@@ -7843,7 +7862,7 @@ class ExcelExporter {
             );
       }
     }
-    _writeRow(sheet, 4, const ['구     분', '', '', '요율', '기계공사', '0', '0', '계', '비 고'], headerStyle);
+    _writeRow(sheet, 4, ['구     분', '', '', '요율', project is DisciplineExportProject ? project.trade : '기계공사', '0', '0', '계', '비 고'], headerStyle);
 
     final rows = <List<Object?>>[
       ['순\n공\n사\n비', '견적·미분류 직접비', '', null, null, 0, 0, null, '총액-재료비-직접노무비-직접경비'],
@@ -7919,6 +7938,9 @@ class ExcelExporter {
     _formula(sheet, 'I25', '"노무비+경비+일반관리비 × "&TEXT(D25,"0.000%")', textStyle);
     _formula(sheet, 'I27', '"총원가 × "&TEXT(D27,"0.000%")', textStyle);
     _formula(sheet, 'E3', 'H28', moneyStyle.copyWith(boldVal: true));
+    if (project is DisciplineExportProject && project.unresolved > 0) {
+      _text(sheet, 'I28', '잠정 합계 · 미확정 ${project.unresolved}건 제외', textStyle);
+    }
 
     for (final range in const <List<String>>[
       ['A1','I1'], ['C2','I2'], ['E3','I3'], ['A4','C4'], ['A5','A22'],
@@ -8455,6 +8477,37 @@ class ExcelExporter {
       xls.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: row - 1),
       xls.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row - 1),
     );
+    if (item is DisciplineExportCost) {
+      // Same 16-column mechanical row and merges, discipline data only.
+      _value(sheet, 0, row - 1, item.name, textStyle);
+      _value(sheet, 2, row - 1, item.spec, textStyle);
+      sheet.cell(xls.CellIndex.indexByString('F$row')).value = null;
+      _value(sheet, 5, row - 1, item.measuredQuantity, quantityStyle);
+      _value(sheet, 15, row - 1, item.remark, textStyle);
+      for (final column in [7,8,9,10,11,12,13,14]) {
+        sheet.cell(xls.CellIndex.indexByColumnRow(columnIndex:column,rowIndex:row-1))
+          ..value = null
+          ..cellStyle = moneyStyle;
+      }
+      if (!item.priced) return; // unresolved is blank, not a false zero price
+      final rate = item.rate!;
+      final component = item.costKind == 'material' ? 'L' : item.costKind == 'labor' ? 'J' : 'N';
+      final componentAmount = item.costKind == 'material' ? 'M' : item.costKind == 'labor' ? 'K' : 'O';
+      final comparison = comparisonRows[item.id];
+      final unitCost = unitCostRows[item.id];
+      if (item.costKind == 'material' && comparison != null && rate > 0) {
+        _formula(sheet, '$component$row', "'단가대비'!K$comparison", moneyStyle);
+      } else if (unitCost != null) {
+        final sourceColumn = item.costKind == 'material' ? 'F' : item.costKind == 'labor' ? 'G' : 'H';
+        _formula(sheet, '$component$row', "'일위대가'!$sourceColumn$unitCost", moneyStyle);
+      } else {
+        _value(sheet, component.codeUnitAt(0) - 65, row - 1, rate, moneyStyle);
+      }
+      _formula(sheet, 'H$row', '$component$row', moneyStyle);
+      _formula(sheet, 'I$row', 'F$row*H$row', moneyStyle);
+      _formula(sheet, '$componentAmount$row', 'F$row*$component$row', moneyStyle);
+      return;
+    }
     final quoteRow = quoteRows[item.id];
     final unitCostRow = unitCostRows[item.id];
     final siteUnitCostRow = unitCostRows[_unitCostSiteKey(item)];
@@ -8509,7 +8562,10 @@ class ExcelExporter {
 
     final isPump = item.name.contains('펌프');
     final category = _normalizedDirectCategory(item.category);
-    final hasMaterial = item.materialUnitPrice > 0 || comparisonRow != null;
+    final hasMaterial = item.materialUnitPrice > 0 ||
+        comparisonRow != null ||
+        (_normalizedDirectCategory(item.category) == '재료비' &&
+            item.effectiveUnitPrice > 0);
     if (hasMaterial || (category == '재료비' && quoteRow != null)) {
       // 설계단가 정확 일치 또는 견적 입력값은 반드시 재료비 칸에 남긴다.
       _formula(sheet, 'M$row', 'F$row*L$row', moneyStyle);
@@ -8657,26 +8713,27 @@ class ExcelExporter {
       for (final basis in item.alternatives) {
         addDesignBasis(basis);
       }
-      if (bases.isEmpty &&
-          (item.priceSource == '2026 설계단가' ||
-              item.priceSource == '사급자재 단가대비표') &&
-          item.materialUnitPrice > 0) {
-        addDesignBasis(
-          PriceMatchBasis(
-            id: item.catalogId,
-            source: item.priceSource,
-            code: item.priceCode,
-            name: item.name,
-            spec: item.spec,
-            unit: item.unit,
-            material: item.materialUnitPrice,
-            labor: 0,
-            expense: 0,
-            total: item.materialUnitPrice,
-            date: item.priceDate,
-            note: item.matchReason,
-          ),
+      final fallbackMaterialPrice = item.materialUnitPrice > 0
+          ? item.materialUnitPrice
+          : (_normalizedDirectCategory(item.category) == '재료비'
+              ? item.effectiveUnitPrice
+              : 0.0);
+      if (bases.isEmpty && fallbackMaterialPrice > 0) {
+        final basis = PriceMatchBasis(
+          id: item.catalogId,
+          source: item.priceSource.isEmpty ? '사용자 입력' : item.priceSource,
+          code: item.priceCode,
+          name: item.name,
+          spec: item.spec,
+          unit: item.unit,
+          material: fallbackMaterialPrice,
+          labor: 0,
+          expense: 0,
+          total: fallbackMaterialPrice,
+          date: item.priceDate,
+          note: item.matchReason,
         );
+        bases.add(basis);
       }
 
       final sourcePrices = <int, double>{};
@@ -9012,6 +9069,13 @@ class ExcelExporter {
   static List<PriceMatchBasis> _appliedUnitCostBases(Project project) {
     final buckets = <String, List<PriceMatchBasis>>{};
     for (final item in _unitCostItems(project)) {
+      if (item is DisciplineExportCost) {
+        buckets[item.id] = [PriceMatchBasis(id: item.id, source:item.priceSource,
+          code:item.priceCode,name:item.name,spec:item.spec,unit:item.unit,
+          material:item.materialUnitPrice,labor:item.laborUnitPrice,expense:item.expenseUnitPrice,
+          total:item.effectiveUnitPrice,date:item.priceDate,note:item.remark)];
+        continue;
+      }
       final bases = item.appliedBases.isNotEmpty
           ? item.appliedBases
           : <PriceMatchBasis>[
@@ -9097,6 +9161,14 @@ class ExcelExporter {
     _writeRow(sheet, 3, headers, headerStyle);
     for (var index = 0; index < project.sites.length; index++) {
       final site = project.sites[index];
+      if (site is DisciplineExportSite) {
+        _writeStyledRow(sheet,index+4,[index+1,site.locationNo,site.facilityName,
+          site.effectiveEquipmentItem,site.exactSpec,site.measuredUnit,
+          site.length,site.width,site.measuredQuantity,null,null,null,null,null,null,
+          site.measureBasis],textStyle,<int,xls.CellStyle>{0:centerStyle,1:centerStyle,
+          6:oneDecimalStyle,7:oneDecimalStyle,8:oneDecimalStyle});
+        continue;
+      }
       final estimate = SteelQuantityCalculator.estimate(site);
       final unitWeight = estimate.unitWeightKg;
       final quantity = site.quantity <= 0 ? 1 : site.quantity;
@@ -9246,7 +9318,6 @@ class ExcelExporter {
     for (var index = 0; index < _freightRates.length; index++) {
       final rate = _freightRates[index];
       final row = index + 4;
-      const selected = false;
       _writeStyledRow(
         sheet,
         row,
@@ -9265,11 +9336,11 @@ class ExcelExporter {
           1: centerStyle,
           2: moneyStyle,
           3: moneyStyle,
-          4: selected ? appliedStyle : moneyStyle,
+          4: moneyStyle,
           5: centerStyle,
         },
       );
-      _formula(sheet, 'E$row', 'C$row+D$row', selected ? appliedStyle : moneyStyle);
+      _formula(sheet, 'E$row', 'C$row+D$row', moneyStyle);
     }
     final noteRow = _freightRates.length + 6;
     sheet.merge(
@@ -9288,6 +9359,10 @@ class ExcelExporter {
   static List<EstimateItem> _unitCostItems(Project project) {
     final unique = <String, EstimateItem>{};
     for (final item in EstimateService.ordered(project)) {
+      if (item is DisciplineExportCost) {
+        if (item.priced && item.costKind != 'material') unique[item.id] = item;
+        continue;
+      }
       final eligible = _normalizedDirectCategory(item.category) != '재료비' &&
           item.priceSource != '견적' &&
           item.priceCode != '견적대상' &&
@@ -9301,6 +9376,7 @@ class ExcelExporter {
   }
 
   static String _unitCostDedupKey(EstimateItem item) {
+    if (item is DisciplineExportCost) return item.id;
     for (final basis in item.appliedBases) {
       if (basis.source.contains('일위대가') && basis.details.isNotEmpty) {
         return basis.id.isNotEmpty
@@ -9463,12 +9539,23 @@ class _ProjectListPageState extends State<ProjectListPage>
   bool loading = true;
   String? loadError;
   bool _checkingUpdates = false;
+  bool _installingUpdate = false;
+  bool _foreground = true;
+  Timer? _updateTimer;
+  DateTime? _lastUpdateCheck;
+  FieldOneRelease? _availableUpdate;
+  String _updateStatus = '최신 버전 확인 중';
+  int? _notifiedVersion;
+  bool _stableUpdateChannel = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    _updateTimer = Timer.periodic(const Duration(hours: 1), (_) {
+      if (_foreground && mounted) unawaited(_checkUpdates(silent: true));
+    });
     // The update lookup never blocks loading local survey data.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_checkUpdates(silent: true));
@@ -9477,12 +9564,18 @@ class _ProjectListPageState extends State<ProjectListPage>
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground && mounted && !_installingUpdate &&
+        (_lastUpdateCheck == null || DateTime.now().difference(_lastUpdateCheck!) >= const Duration(minutes: 5))) {
+      unawaited(_checkUpdates(silent: true));
+    }
     if (!loading &&
         loadError == null &&
         (state == AppLifecycleState.inactive ||
@@ -9576,113 +9669,152 @@ class _ProjectListPageState extends State<ProjectListPage>
     await persist();
   }
 
-  Future<void> _openUpdatePage() async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('앱 업데이트 · APK 안내'),
-        content: const Text(
-          '현재 버전: 0.9.6+141
-
-'
-          '웹 업데이트 서버(/fieldone-updates/)가 아직 배포되지 않았거나 연결할 수 없습니다.
-'
-          '최신 테스트 APK는 GitHub Actions Artifacts에서, 정식 업데이트 APK는 PC의 01_FINAL_UPDATE_APK_BUILD.cmd로 설치하실 수 있습니다.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('닫기'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await FieldOneUpdateService.openUpdatePage();
-              } catch (_) {}
-            },
-            child: const Text('업데이트 주소 열기'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _checkUpdates({required bool silent}) async {
-    if (_checkingUpdates) return;
-    if (mounted) setState(() => _checkingUpdates = true);
+    if (_checkingUpdates || _installingUpdate || !mounted) return;
+    if (!Platform.isAndroid) {
+      setState(() => _updateStatus = 'Android 앱 전용 업데이트');
+      return;
+    }
+    setState(() => _checkingUpdates = true);
+    _lastUpdateCheck = DateTime.now();
     try {
-      final release = await FieldOneUpdateService.checkForUpdate();
+      final info = await FieldOneUpdateService.appInfo();
       if (!mounted) return;
-      if (release == null) {
-        if (!silent) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('현재 설치된 앱이 최신 버전이거나 배포된 업데이트가 없습니다.'),
-          ));
-        }
+      final stable = info['packageName'] == 'com.example.field_report_mvp';
+      setState(() => _stableUpdateChannel = stable);
+      if (!stable) {
+        setState(() => _updateStatus = '테스트 버전 · GitHub Actions에서 별도 다운로드');
         return;
       }
-      final download = await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text('필드원 ${release.versionName} 업데이트'),
-              content: SingleChildScrollView(
-                child: Text(
-                  '새 버전이 있습니다.\n\n${release.notes}\n\n'
-                  '다운로드 후 Android 설치 안내를 따라 진행하세요. '
-                  '기존 앱을 삭제하면 저장된 현장조사 자료가 사라질 수 있습니다.',
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('나중에'),
-                ),
-                FilledButton.icon(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  icon: const Icon(Icons.download),
-                  label: const Text('APK 다운로드'),
-                ),
-              ],
-            ),
-          ) ?? false;
-      if (!mounted || !download) return;
-      try {
-        await FieldOneUpdateService.openApkDownload(release);
-      } catch (_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('APK 다운로드 페이지를 열지 못했습니다.'),
+      final release = await FieldOneUpdateService.checkForUpdate();
+      if (!mounted) return;
+      setState(() {
+        _availableUpdate = release;
+        _updateStatus = release == null ? '현재 최신 정식 버전입니다.' : '새 정식 버전 ${release.versionName}';
+      });
+      if (release != null && _foreground && ModalRoute.of(context)?.isCurrent == true &&
+          (!silent || _notifiedVersion != release.versionCode)) {
+        _notifiedVersion = release.versionCode;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('필드원 ${release.versionName} 업데이트가 있습니다.'),
+          action: SnackBarAction(label: '확인', onPressed: _openUpdatePage),
         ));
       }
     } catch (_) {
-      if (!mounted || silent) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('업데이트 서버에 연결하지 못했습니다. APK 다운로드 메뉴를 이용하세요.'),
-      ));
+      if (!mounted) return;
+      setState(() {
+        _availableUpdate = null;
+        _updateStatus = '배포 서버 연결 실패 · 다시 확인 가능';
+      });
     } finally {
       if (mounted) setState(() => _checkingUpdates = false);
     }
   }
 
+  Future<void> _openUpdatePage() async {
+    if (!mounted || _installingUpdate || ModalRoute.of(context)?.isCurrent != true) return;
+    final release = _availableUpdate;
+    if (release == null) {
+      await _checkUpdates(silent: false);
+      if (!mounted) return;
+      if (_availableUpdate == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_updateStatus)));
+        return;
+      }
+    }
+    if (!mounted || _installingUpdate || !_stableUpdateChannel || ModalRoute.of(context)?.isCurrent != true) return;
+    final next = _availableUpdate!;
+    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('필드원 ${next.versionName} 업데이트'),
+      content: SingleChildScrollView(child: Text(
+        '${next.notes}\n\nAPK ${(next.sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB\n'
+        '설치 전에 조사자료 및 사진을 앱 내부에 백업합니다. '
+        '기존 앱을 삭제하지 마세요. 설치는 Android에서 직접 승인해야 합니다.',
+      )),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('나중에')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('다운로드 및 설치'))],
+    ));
+    if (accepted != true || !mounted) return;
+    await _downloadAndInstall(next);
+  }
+
+  Future<void> _downloadAndInstall(FieldOneRelease release) async {
+    if (_installingUpdate || loading || loadError != null || ModalRoute.of(context)?.isCurrent != true) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('첫 화면에서 자료를 정상적으로 불러온 후 다시 시도하세요.')));
+      return;
+    }
+    setState(() => _installingUpdate = true);
+    final progress = ValueNotifier<(String, double?)>(('APK 다운로드 준비', null));
+    // Do not allow survey editing during the snapshot or installation request.
+    final dialog = showDialog<void>(context: context, barrierDismissible: false,
+      builder: (_) => PopScope(canPop: false, child: AlertDialog(
+        title: const Text('필드원 업데이트'),
+        content: ValueListenableBuilder<(String, double?)>(valueListenable: progress,
+          builder: (_, value, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+            LinearProgressIndicator(value: value.$2), const SizedBox(height: 12), Text(value.$1),
+          ])),
+      )));
+    String message;
+    try {
+      final apk = await FieldOneUpdateService.download(release, (received, total, attempt) {
+        progress.value = ('다운로드 $attempt/3 · ${(received / total * 100).floor()}%', received / total);
+      });
+      progress.value = ('조사자료 및 사진 백업 중', null);
+      await Store.save(projects);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      if (prefs.getString('projects_v1') != jsonEncode(projects.map((p) => p.toJson()).toList())) {
+        throw StateError('기계 조사 저장 결과 확인 실패');
+      }
+      final snapshot = jsonEncode({for (final key in prefs.getKeys()) key: prefs.get(key)});
+      final backupPath = await FieldOneUpdateService.backup(snapshot);
+      progress.value = ('APK 서명 및 설치 확인 중', null);
+      final status = await FieldOneUpdateService.install(apk, release);
+      message = status == 'permission_required'
+          ? '백업 완료. 이 앱의 설치 허용을 켜고 돌아와 다운로드 및 설치를 다시 누르세요.'
+          : status == 'installer_opened' ? '백업 완료. Android 설치 화면에서 업데이트를 승인하세요.'
+          : '설치 화면을 확인하지 못했습니다. 다시 시도하세요.';
+      debugPrint('[FieldOne backup] $backupPath');
+    } catch (e) {
+      message = '업데이트 중단: $e\n기존 앱과 자료는 유지됩니다. 다시 시도하세요.';
+    } finally {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      await dialog;
+      progress.dispose();
+      if (mounted) setState(() => _installingUpdate = false);
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 8)));
+  }
+
+  Future<void> _exportUpdateBackup() async {
+    try {
+      final path = await FieldOneUpdateService.latestBackup();
+      if (!mounted) return;
+      if (path == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('설치 전 자동 백업이 아직 없습니다.')));
+        return;
+      }
+      await SharePlus.instance.share(ShareParams(files: [XFile(path)],
+        text: '필드원 조사자료 백업 (개인정보 포함 가능 · 승인된 위치에만 저장)'));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('백업 파일을 열지 못했습니다.')));
+    }
+  }
+
   Widget _buildUpdateEntry() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-        child: Card(
-          child: ListTile(
-            dense: true,
-            leading: const Icon(Icons.system_update_alt),
-            title: const Text('앱 업데이트 · APK 직접 다운로드',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            subtitle: const Text('인터넷으로 새 버전 확인 · 다운로드 페이지',
-                style: TextStyle(fontSize: 11)),
-            trailing: TextButton(
-              onPressed: _openUpdatePage,
-              child: const Text('APK 받기'),
-            ),
-            onTap: _checkingUpdates ? null : () => _checkUpdates(silent: false),
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+    child: Card(child: Column(mainAxisSize: MainAxisSize.min, children: [ListTile(
+      leading: Icon(_availableUpdate == null ? Icons.system_update_alt : Icons.new_releases),
+      title: const Text('앱 업데이트 · 현재 버전: 0.9.6+147', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      subtitle: Text(_checkingUpdates ? '최신 버전 확인 중…' : _updateStatus, style: const TextStyle(fontSize: 11)),
+      trailing: TextButton(onPressed: _checkingUpdates || _installingUpdate ? null : _openUpdatePage,
+        child: Text(_availableUpdate == null ? '확인' : '업데이트')),
+      onTap: _checkingUpdates || _installingUpdate ? null : _openUpdatePage,
+    ), Align(alignment: Alignment.centerRight, child: TextButton.icon(
+      onPressed: _installingUpdate ? null : _exportUpdateBackup,
+      icon: const Icon(Icons.save_alt, size: 16), label: const Text('백업 내보내기'),
+    ))])),
+  );
 
   // BUILD124: Flutter native survey is the main product. The web is an optional footer.
   // Existing native project storage and mechanical/electrical/building logic are untouched.
@@ -9726,7 +9858,9 @@ class _ProjectListPageState extends State<ProjectListPage>
         icon: const Icon(Icons.add),
         label: const Text('새 출장'),
       ),
-      body: Column(children: [
+      body: SafeArea(
+        top: false,
+        child: Column(children: [
         _buildUpdateEntry(),
         Expanded(child: loading
           ? const Center(child: CircularProgressIndicator())
@@ -9808,6 +9942,7 @@ class _ProjectListPageState extends State<ProjectListPage>
           child: _buildWebEntry(context),
         ),
       ]),
+      ),
     );
   }
 }
@@ -9907,8 +10042,11 @@ class _ProjectPageState extends State<ProjectPage> {
       addStored('electrical_work_v1_', 'works', 'electrical_work', '전기 시공공종');
       addStored('building_survey_v1_', 'items', 'building', '건축');
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('일부 조사 위치도 목록을 읽지 못했습니다. 기존 자료는 유지됩니다: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('일부 조사 위치도 목록을 읽지 못했습니다. 기존 자료는 유지됩니다: $error')),
+        );
+      }
     }
     if (!mounted) return;
     if (targets.isEmpty) {
@@ -10401,16 +10539,22 @@ class _ProjectPageState extends State<ProjectPage> {
       if (await hwpx.exists() && await hwpx.length() > 0) paths.add(hwpx.path);
       if (await xlsx.exists() && await xlsx.length() > 0) paths.add(xlsx.path);
       if (paths.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('저장된 첨부파일이 없습니다. 복명서·Excel을 먼저 생성하세요.')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('저장된 첨부파일이 없습니다. 복명서·Excel을 먼저 생성하세요.')),
+          );
+        }
         return;
       }
       await _shareFilesAsEmail(paths,
         '${widget.project.title} 현장조사 자료',
         '출장복명서 및 공사내역서 파일을 첨부합니다.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일 앱 연결 실패: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('이메일 앱 연결 실패: $e')),
+        );
+      }
     }
   }
 
@@ -10436,8 +10580,11 @@ class _ProjectPageState extends State<ProjectPage> {
       await _shareFilesAsEmail([generated.path],
         '${widget.project.title} 출장복명서', '출장복명서 HWPX 파일을 첨부합니다.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일 연결 실패: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('이메일 연결 실패: $e')),
+        );
+      }
     }
   }
 
@@ -10536,8 +10683,11 @@ class _ProjectPageState extends State<ProjectPage> {
       await _shareFilesAsEmail([generated.path],
         '${widget.project.title} 공사내역서', '공사내역서 Excel 파일을 첨부합니다.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일 연결 실패: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('이메일 연결 실패: $e')),
+        );
+      }
     }
   }
 
@@ -10568,6 +10718,7 @@ class _ProjectPageState extends State<ProjectPage> {
             final first = group.first;
             return Card(
               child: ExpansionTile(
+                initiallyExpanded: true,
                 leading: CircleAvatar(child: Text('${surveyIndex + 1}')),
                 title: Text('조사 ${surveyIndex + 1}번'),
                 subtitle: Text(
@@ -10632,73 +10783,351 @@ class _ProjectPageState extends State<ProjectPage> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(28, 0, 12, 8),
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          OutlinedButton(
-                            onPressed: () async {
-                              final site = group[equipmentIndex];
-                              await _pickCatalogItemIntoProject(
-                                context: context,
-                                project: p,
-                                locationNo: site.locationNo,
-                                siteId: site.id,
-                                initialQuery: site.effectiveEquipmentItem,
-                                onSaved: () async {
-                                  if (mounted) setState(() {});
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final site = group[equipmentIndex];
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => SiteEditPage(site: site),
+                                    ),
+                                  );
+                                  if (!mounted) return;
+                                  p.estimateEngineVersion = 0;
+                                  setState(() {});
                                   await widget.onChanged();
                                 },
-                              );
-                            },
-                            child: Text(
-                              '${group[equipmentIndex].effectiveEquipmentItem} 품셈·단가 선택',
-                            ),
-                          ),
-                          for (final kind in const [
-                            (name: '폐기물처리', unit: '톤'),
-                            (name: '운반·하차', unit: '식'),
-                            (name: '가설·양중', unit: '식'),
-                          ])
-                            OutlinedButton(
-                              onPressed: () async {
-                                final site = group[equipmentIndex];
-                                await _editSupplementaryItemInProject(
-                                  context: context,
-                                  project: p,
-                                  locationNo: site.locationNo,
-                                  siteId: site.id,
-                                  itemName: kind.name,
-                                  defaultUnit: kind.unit,
-                                  onSaved: () async {
-                                    if (mounted) setState(() {});
-                                    await widget.onChanged();
-                                  },
-                                );
-                              },
-                              child: Text(
-                                '${kind.name} ${p.estimateItems.any((e) => e.locationNo == group[equipmentIndex].locationNo && e.name == kind.name) ? '수정' : '추가'}',
+                                icon: const Icon(Icons.edit_outlined, size: 17),
+                                label: const Text('수정하기'),
                               ),
-                            ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final site = group[equipmentIndex];
+                                  await _addCostCategoryItemIntoProject(
+                                    context: context,
+                                    project: p,
+                                    locationNo: site.locationNo,
+                                    siteId: site.id,
+                                    initialQuery: site.effectiveEquipmentItem,
+                                    mode: CatalogSearchMode.material,
+                                    costCategory: '재료비',
+                                    onSaved: () async {
+                                      if (mounted) setState(() {});
+                                      await widget.onChanged();
+                                    },
+                                  );
+                                },
+                                icon: const Icon(Icons.add, size: 17),
+                                label: const Text('재료비'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final site = group[equipmentIndex];
+                                  await _addCostCategoryItemIntoProject(
+                                    context: context,
+                                    project: p,
+                                    locationNo: site.locationNo,
+                                    siteId: site.id,
+                                    initialQuery: site.effectiveEquipmentItem,
+                                    mode: CatalogSearchMode.labor,
+                                    costCategory: '노무비',
+                                    onSaved: () async {
+                                      if (mounted) setState(() {});
+                                      await widget.onChanged();
+                                    },
+                                  );
+                                },
+                                icon: const Icon(Icons.add, size: 17),
+                                label: const Text('노무비(품셈)'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final site = group[equipmentIndex];
+                                  await _addCostCategoryItemIntoProject(
+                                    context: context,
+                                    project: p,
+                                    locationNo: site.locationNo,
+                                    siteId: site.id,
+                                    initialQuery: '',
+                                    mode: CatalogSearchMode.expense,
+                                    costCategory: '경비',
+                                    onSaved: () async {
+                                      if (mounted) setState(() {});
+                                      await widget.onChanged();
+                                    },
+                                  );
+                                },
+                                icon: const Icon(Icons.add, size: 17),
+                                label: const Text('경비(중장비)'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final site = group[equipmentIndex];
+                                  await _addDirectCostItemIntoProject(
+                                    context: context,
+                                    project: p,
+                                    locationNo: site.locationNo,
+                                    siteId: site.id,
+                                    costCategory: '기타',
+                                    onSaved: () async {
+                                      if (mounted) setState(() {});
+                                      await widget.onChanged();
+                                    },
+                                  );
+                                },
+                                icon: const Icon(Icons.add, size: 17),
+                                label: const Text('기타'),
+                              ),
+                            ],
+                          ),
+                          ...(() {
+                            final site = group[equipmentIndex];
+                            final added = p.estimateItems.where(
+                              (e) =>
+                                  e.siteId == site.id ||
+                                  (e.siteId.isEmpty &&
+                                      e.locationNo == site.locationNo),
+                            ).toList();
+                            if (added.isEmpty) return <Widget>[];
+                            final won = NumberFormat('#,##0', 'ko_KR');
+                            return <Widget>[
+                              const SizedBox(height: 8),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF6F9FC),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.black12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+                                      child: Text(
+                                        '입력된 내역 항목 (${added.length}건)',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.black87,
+                                        ),
+                                      ),
+                                    ),
+                                    for (final item in added)
+                                      ListTile(
+                                        dense: true,
+                                        visualDensity: VisualDensity.compact,
+                                        title: Text(
+                                          '[${item.category.isEmpty ? '기타' : item.category}] '
+                                          '${item.name}'
+                                          '${item.spec.isEmpty ? '' : ' (${item.spec})'}',
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                        subtitle: Text(
+                                          '${item.quantity} ${item.unit} × '
+                                          '${won.format(item.effectiveUnitPrice)}원 = '
+                                          '${won.format(item.amount)}원',
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              tooltip: '항목 수정',
+                                              icon: const Icon(Icons.edit_outlined, size: 18),
+                                              onPressed: () async {
+                                                await _editEstimateItemDialog(
+                                                  context: context,
+                                                  project: p,
+                                                  item: item,
+                                                  onSaved: () async {
+                                                    if (mounted) setState(() {});
+                                                    await widget.onChanged();
+                                                  },
+                                                );
+                                              },
+                                            ),
+                                            IconButton(
+                                              tooltip: '항목 삭제',
+                                              icon: const Icon(Icons.delete_outline, size: 18),
+                                              onPressed: () async {
+                                                p.estimateItems.remove(item);
+                                                setState(() {});
+                                                await widget.onChanged();
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ];
+                          })(),
                         ],
                       ),
                     ),
                   ],
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _addEquipmentToSurvey(first),
-                        icon: const Icon(Icons.add),
-                        label: const Text('이 조사에 설비 추가'),
-                      ),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: () {
+                            final rows = <DisciplineReportRow>[
+                              for (final s in group)
+                                DisciplineReportRow(
+                                  indexLabel: s.locationNo,
+                                  facility: s.facilityName.trim().isEmpty
+                                      ? s.effectiveEquipmentItem
+                                      : s.facilityName,
+                                  location: s.address,
+                                  spec: s.reportSpecification,
+                                  condition: s.reportInspectionResult,
+                                  actionPlan: s.actionPlan,
+                                  memo: s.repairOpinion,
+                                ),
+                            ];
+                            Navigator.push<void>(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => DisciplineReportPage(
+                                  disciplineTitle: _activeSiteSection == 'other'
+                                      ? '준설·구조물'
+                                      : '기계설비',
+                                  projectId: p.id,
+                                  projectTitle: p.title,
+                                  meta: ExcelProjectMeta(
+                                    projectId: p.id,
+                                    projectTitle: p.title,
+                                    coverTitle: p.estimateCoverTitle,
+                                    area: p.area,
+                                    purpose: p.purpose,
+                                    reporter: p.reporter,
+                                    branchName: p.branchName,
+                                    tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
+                                  ),
+                                  rows: rows,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.description_outlined),
+                          label: const Text('이 조사 복명서 만들기'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => _addEquipmentToSurvey(first),
+                          icon: const Icon(Icons.add),
+                          label: const Text('이 조사에 설비 추가'),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             );
           }),
+          const SizedBox(height: 16),
+          Card(
+            color: const Color(0xFFF6F9FC),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '복명서 및 내역서 만들기',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '입력된 내역 ${p.estimateItems.length}건 · 직접공사비 합계 '
+                    '${NumberFormat('#,##0', 'ko_KR').format(p.estimateItems.fold<double>(0, (sum, e) => sum + e.amount))}원',
+                    style: const TextStyle(fontSize: 12, color: Colors.black87),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          final rows = <DisciplineReportRow>[
+                            for (final s in p.sites)
+                              DisciplineReportRow(
+                                indexLabel: s.locationNo,
+                                facility: s.facilityName.trim().isEmpty
+                                    ? s.effectiveEquipmentItem
+                                    : s.facilityName,
+                                location: s.address,
+                                spec: s.reportSpecification,
+                                condition: s.reportInspectionResult,
+                                actionPlan: s.actionPlan,
+                                memo: s.repairOpinion,
+                              ),
+                          ];
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => DisciplineReportPage(
+                                disciplineTitle: _activeSiteSection == 'other'
+                                    ? '준설·구조물'
+                                    : '기계설비',
+                                projectId: p.id,
+                                projectTitle: p.title,
+                                meta: ExcelProjectMeta(
+                                  projectId: p.id,
+                                  projectTitle: p.title,
+                                  coverTitle: p.estimateCoverTitle,
+                                  area: p.area,
+                                  purpose: p.purpose,
+                                  reporter: p.reporter,
+                                  branchName: p.branchName,
+                                  tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
+                                ),
+                                rows: rows,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.description_outlined),
+                        label: const Text('복명서 만들기'),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: exportHwpx,
+                        icon: const Icon(Icons.download),
+                        label: Text('HWPX 저장 (${p.reportTemplateId})'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _openAutoEstimate,
+                        icon: const Icon(Icons.receipt_long),
+                        label: const Text('내역서 만들기 · 편집'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: exportExcel,
+                        icon: const Icon(Icons.table_view),
+                        label: const Text('Excel 출력'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
     ];
   }
 
@@ -10782,6 +11211,9 @@ class _ProjectPageState extends State<ProjectPage> {
                       reporter: p.reporter,
                       branchName: p.branchName,
                       tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
                     ),
                   )),
                 ),
@@ -10805,6 +11237,9 @@ class _ProjectPageState extends State<ProjectPage> {
                       reporter: p.reporter,
                       branchName: p.branchName,
                       tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
                     ),
                   )),
                 ),
@@ -10863,7 +11298,7 @@ class _ProjectPageState extends State<ProjectPage> {
                                   : s.facilityName,
                               location: s.address,
                               spec: s.reportSpecification,
-                              condition: s.condition,
+                              condition: s.reportInspectionResult,
                               actionPlan: s.actionPlan,
                               memo: s.repairOpinion,
                             ),
@@ -10884,6 +11319,9 @@ class _ProjectPageState extends State<ProjectPage> {
                                 reporter: p.reporter,
                                 branchName: p.branchName,
                                 tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
                               ),
                               rows: rows,
                             ),
@@ -10901,7 +11339,59 @@ class _ProjectPageState extends State<ProjectPage> {
                     OutlinedButton.icon(
                       onPressed: _openAutoEstimate,
                       icon: const Icon(Icons.receipt_long),
-                      label: const Text('기계 내역서 편집'),
+                      label: const Text('기계 내역서·Excel'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ElectricalDraftPage(
+                            projectId: p.id,
+                            projectTitle: p.title,
+                            projectMeta: ExcelProjectMeta(
+                              projectId: p.id,
+                              projectTitle: p.title,
+                              coverTitle: p.estimateCoverTitle,
+                              area: p.area,
+                              purpose: p.purpose,
+                              reporter: p.reporter,
+                              branchName: p.branchName,
+                              tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
+                            ),
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.electrical_services_outlined),
+                      label: const Text('전기 내역서·Excel'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => BuildingSurveyPage(
+                            projectId: p.id,
+                            projectTitle: p.title,
+                            projectMeta: ExcelProjectMeta(
+                              projectId: p.id,
+                              projectTitle: p.title,
+                              coverTitle: p.estimateCoverTitle,
+                              area: p.area,
+                              purpose: p.purpose,
+                              reporter: p.reporter,
+                              branchName: p.branchName,
+                              tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
+                            ),
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.apartment_outlined),
+                      label: const Text('건축 내역서·Excel'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () {
@@ -10937,6 +11427,9 @@ class _ProjectPageState extends State<ProjectPage> {
                                 reporter: p.reporter,
                                 branchName: p.branchName,
                                 tripDate: p.tripDate,
+                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
                               ),
                               lines: lines,
                               onExportExcel: exportExcel,
@@ -10945,7 +11438,7 @@ class _ProjectPageState extends State<ProjectPage> {
                         );
                       },
                       icon: const Icon(Icons.preview_outlined),
-                      label: const Text('내역서 미리보기'),
+                      label: const Text('기계 내역서 미리보기'),
                     ),
                     FilledButton.icon(
                       onPressed: exportExcel,
@@ -10979,9 +11472,34 @@ class _ProjectPageState extends State<ProjectPage> {
 }
 
 class PriceCatalogPickerPage extends StatefulWidget {
-  const PriceCatalogPickerPage({super.key, this.initialQuery = ''});
+  const PriceCatalogPickerPage({
+    super.key,
+    this.initialQuery = '',
+    this.initialMode = CatalogSearchMode.all,
+    this.allowDirectEntry = false,
+  });
+
+  static const String directEntryId = '__DIRECT_ENTRY__';
+  static const PriceCatalogEntry directEntrySentinel = PriceCatalogEntry(
+    id: directEntryId,
+    source: '',
+    domain: '',
+    kind: '',
+    code: '',
+    name: '직접입력',
+    spec: '',
+    unit: '식',
+    material: 0,
+    labor: 0,
+    expense: 0,
+    total: 0,
+    date: '',
+    note: '',
+  );
 
   final String initialQuery;
+  final CatalogSearchMode initialMode;
+  final bool allowDirectEntry;
 
   @override
   State<PriceCatalogPickerPage> createState() =>
@@ -10999,6 +11517,7 @@ class _PriceCatalogPickerPageState extends State<PriceCatalogPickerPage> {
   List<String> _domains = const ['전체'];
   String _source = '전체';
   String _domain = '전체';
+  late CatalogSearchMode _mode = widget.initialMode;
   bool _loading = true;
   String _error = '';
 
@@ -11043,6 +11562,7 @@ class _PriceCatalogPickerPageState extends State<PriceCatalogPickerPage> {
         query: _query.text,
         source: _source,
         domain: _domain,
+        mode: _mode,
       );
     });
   }
@@ -11126,6 +11646,47 @@ class _PriceCatalogPickerPageState extends State<PriceCatalogPickerPage> {
               ),
             ),
             Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final option in const [
+                      (mode: CatalogSearchMode.all, label: '전체'),
+                      (mode: CatalogSearchMode.material, label: '재료비만'),
+                      (mode: CatalogSearchMode.labor, label: '노무비(품셈)만'),
+                      (mode: CatalogSearchMode.expense, label: '경비(중장비)'),
+                    ]) ...[
+                      ChoiceChip(
+                        label: Text(option.label),
+                        selected: _mode == option.mode,
+                        onSelected: (_) {
+                          _mode = option.mode;
+                          _refresh();
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (widget.allowDirectEntry)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => Navigator.pop(
+                      context,
+                      PriceCatalogPickerPage.directEntrySentinel,
+                    ),
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text('찾는 항목이 없나요? 직접 입력하기'),
+                  ),
+                ),
+              ),
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -11150,10 +11711,15 @@ class _PriceCatalogPickerPageState extends State<PriceCatalogPickerPage> {
                                   const Divider(height: 1),
                               itemBuilder: (context, index) {
                                 final entry = _results[index];
+                                final specText = entry.effectiveSpec;
                                 return ListTile(
-                                  title: Text(entry.name),
+                                  title: Text(
+                                    specText.isEmpty
+                                        ? entry.name
+                                        : '${entry.name} [$specText]',
+                                  ),
                                   subtitle: Text(
-                                    '${entry.spec}${entry.code.isEmpty ? '' : ' · ${entry.code}'}\n'
+                                    '$specText${entry.code.isEmpty ? '' : ' · ${entry.code}'}\n'
                                     '${entry.source} · ${entry.domain} · ${entry.date}\n'
                                     '재료 ${_currency.format(entry.material)} / '
                                     '노무 ${_currency.format(entry.labor)} / '
@@ -11752,7 +12318,8 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
                         spacing: 4,
                         runSpacing: 2,
                         children: [
-                          OutlinedButton(
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.search, size: 18),
                             onPressed: () async {
                               await _pickCatalogItemIntoProject(
                                 context: context,
@@ -11766,7 +12333,7 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
                                 },
                               );
                             },
-                            child: const Text('2026 품셈·단가 추가'),
+                            label: const Text('2026 품셈·단가 적용'),
                           ),
                           for (final kind in const [
                             (name: '폐기물처리', unit: '톤'),
@@ -11862,9 +12429,11 @@ class _ProjectInfoPageState extends State<ProjectInfoPage> {
       title: const Text('출장 기본정보'),
       actions: [TextButton(onPressed: _save, child: const Text('저장'))],
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    body: SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        children: [
         _field(
           title,
           '출장명/사업명',
@@ -11975,6 +12544,7 @@ class _ProjectInfoPageState extends State<ProjectInfoPage> {
           onChanged: (value) => widget.project.summary = value.trim(),
         ),
       ],
+      ),
     ),
   );
 
@@ -13392,16 +13962,20 @@ class _SiteEditPageState extends State<SiteEditPage> {
             '지번주소 또는 도로명주소 (선택 · 추후 입력 가능)',
             onChanged: _handleAddressChanged,
           ),
-          Card(child: Column(children: [
-            ListTile(
-              leading: const Icon(Icons.map_outlined),
-              title: const Text('지도 서비스 · 위치도'),
-              subtitle: const Text('주소검색 · 위성지도 · 갤러리 위치도 · 연결 확인'),
-              trailing: Icon(_mapExpanded ? Icons.expand_less : Icons.expand_more),
-              onTap: () => setState(() => _mapExpanded = !_mapExpanded),
-            ),
-            if (_mapExpanded) _locationMapCard(),
-          ])),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(children: [
+              ListTile(
+                leading: const Icon(Icons.map_outlined),
+                title: const Text('지도 서비스 · 위치도'),
+                subtitle: const Text('주소검색 · 위성지도 · 갤러리 위치도 · 연결 확인'),
+                trailing: Icon(_mapExpanded ? Icons.expand_less : Icons.expand_more),
+                onTap: () => setState(() => _mapExpanded = !_mapExpanded),
+              ),
+              if (_mapExpanded) _locationMapCard(),
+            ]),
+          ),
+          const SizedBox(height: 16),
           FacilitySelectionPanel(
             selection: widget.site.facilitySelection,
             onChanged: _changeFacilitySelection,
@@ -13431,16 +14005,7 @@ class _SiteEditPageState extends State<SiteEditPage> {
               onChanged: (v) =>
                   setState(() => widget.site.operationStatus = v!),
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: widget.site.waterTightness,
-              decoration: const InputDecoration(labelText: '기존 수밀·지수 상태 (호환 기록)'),
-              items: const <String>[
-                '지수가능', '지수불가', '누수', '해당없음',
-              ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-              onChanged: (v) =>
-                  setState(() => widget.site.waterTightness = v!),
-            ),
+
             const SizedBox(height: 12),
             if (widget.site.isPumpEquipment || widget.site.usesValveDrive) ...[
               DropdownButtonFormField<String>(
@@ -13512,21 +14077,24 @@ class _SiteEditPageState extends State<SiteEditPage> {
                   : (value) =>
                       setState(() => widget.site.includeDemolition = value),
             ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('긴급 여부 (영농에 막대한 지장)'),
-            value: widget.site.urgency,
-            onChanged: (v) => setState(() => widget.site.urgency = v),
-          ),
-          _field(
-            guardian,
-            '감시원 성명 / 연락처',
-            onChanged: (value) => widget.site.guardian = value.trim(),
-          ),
-          _field(
-            complainant,
-            '민원인 성명 / 연락처',
-            onChanged: (value) => widget.site.complainant = value.trim(),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            initiallyExpanded: widget.site.guardian.trim().isNotEmpty ||
+                widget.site.complainant.trim().isNotEmpty,
+            title: const Text('감시원 · 민원인 입력 (선택)'),
+            subtitle: const Text('필요할 때만 펼쳐서 입력하세요.'),
+            children: [
+              _field(
+                guardian,
+                '감시원 성명 / 연락처',
+                onChanged: (value) => widget.site.guardian = value.trim(),
+              ),
+              _field(
+                complainant,
+                '민원인 성명 / 연락처',
+                onChanged: (value) => widget.site.complainant = value.trim(),
+              ),
+            ],
           ),
           _field(
             inspectionDetails,
@@ -14431,6 +14999,287 @@ Widget _field(
   ),
 );
 
+Future<void> _addCostCategoryItemIntoProject({
+  required BuildContext context,
+  required Project project,
+  required String locationNo,
+  required String siteId,
+  required String initialQuery,
+  required CatalogSearchMode mode,
+  required String costCategory,
+  required Future<void> Function() onSaved,
+}) async {
+  final picked = await Navigator.push<PriceCatalogEntry>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => PriceCatalogPickerPage(
+        initialQuery: initialQuery,
+        initialMode: mode,
+        allowDirectEntry: true,
+      ),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  if (picked.id == PriceCatalogPickerPage.directEntryId) {
+    await _addDirectCostItemIntoProject(
+      context: context,
+      project: project,
+      locationNo: locationNo,
+      siteId: siteId,
+      costCategory: costCategory,
+      onSaved: onSaved,
+    );
+    return;
+  }
+  project.estimateInitialized = true;
+  project.estimateEngineVersion = EstimateService.currentEngineVersion;
+  final mat = mode == CatalogSearchMode.material
+      ? (picked.material > 0 ? picked.material : picked.total)
+      : picked.material;
+  final lab = mode == CatalogSearchMode.labor
+      ? (picked.labor > 0 ? picked.labor : picked.total)
+      : picked.labor;
+  final exp = mode == CatalogSearchMode.expense
+      ? (picked.expense > 0 ? picked.expense : picked.total)
+      : picked.expense;
+  final total = picked.total > 0 ? picked.total : (mat + lab + exp);
+  final created = EstimateItem(
+    id: DateTime.now().microsecondsSinceEpoch.toString(),
+    siteId: siteId,
+    locationNo: locationNo,
+    category: costCategory,
+    name: picked.name,
+    spec: picked.effectiveSpec,
+    unit: picked.unit.isEmpty ? '식' : picked.unit,
+    quantity: 1,
+    unitPrice: total,
+    materialUnitPrice: mat,
+    laborUnitPrice: lab,
+    expenseUnitPrice: exp,
+    catalogId: picked.id,
+    priceCode: picked.code,
+    priceSource: picked.source,
+    priceDate: picked.date,
+    autoMatched: false,
+    matchReason: '$costCategory 검색 선택',
+  );
+  project.estimateItems.add(created);
+  await onSaved();
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('[$costCategory] ${created.name} 항목을 추가했습니다.')),
+  );
+}
+
+Future<void> _addDirectCostItemIntoProject({
+  required BuildContext context,
+  required Project project,
+  required String locationNo,
+  required String siteId,
+  required String costCategory,
+  required Future<void> Function() onSaved,
+}) async {
+  final nameCtrl = TextEditingController();
+  final specCtrl = TextEditingController();
+  final unitCtrl = TextEditingController(text: '식');
+  final qtyCtrl = TextEditingController(text: '1');
+  final priceCtrl = TextEditingController();
+  var selectedCat = costCategory;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => _OwnedControllersScope(
+      controllers: [nameCtrl, specCtrl, unitCtrl, qtyCtrl, priceCtrl],
+      child: StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('$selectedCat 직접 입력'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCat,
+                  decoration: const InputDecoration(labelText: '비목 구분'),
+                  items: const ['재료비', '노무비', '경비', '기타']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setLocal(() => selectedCat = v);
+                  },
+                ),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: '품명 (필수)'),
+                ),
+                TextField(
+                  controller: specCtrl,
+                  decoration: const InputDecoration(labelText: '규격 (예: 2.2kW, D300)'),
+                ),
+                TextField(
+                  controller: unitCtrl,
+                  decoration: const InputDecoration(labelText: '단위'),
+                ),
+                TextField(
+                  controller: qtyCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: '수량'),
+                ),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: '단가 (원)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('추가'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (saved != true || !context.mounted) return;
+  final qty = double.tryParse(qtyCtrl.text.trim()) ?? 1;
+  final price = double.tryParse(priceCtrl.text.trim()) ?? 0;
+  project.estimateInitialized = true;
+  project.estimateEngineVersion = EstimateService.currentEngineVersion;
+  project.estimateItems.add(
+    EstimateItem(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      siteId: siteId,
+      locationNo: locationNo,
+      category: selectedCat,
+      name: nameCtrl.text.trim(),
+      spec: specCtrl.text.trim(),
+      unit: unitCtrl.text.trim().isEmpty ? '식' : unitCtrl.text.trim(),
+      quantity: qty > 0 ? qty : 1,
+      unitPrice: price,
+      materialUnitPrice: selectedCat == '재료비' ? price : 0,
+      laborUnitPrice: selectedCat == '노무비' ? price : 0,
+      expenseUnitPrice: selectedCat == '경비' ? price : 0,
+      priceSource: '사용자 직접입력',
+      autoMatched: false,
+      matchReason: '$selectedCat 직접입력',
+    ),
+  );
+  await onSaved();
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('[$selectedCat] ${nameCtrl.text.trim()} 항목을 추가했습니다.')),
+  );
+}
+
+Future<void> _editEstimateItemDialog({
+  required BuildContext context,
+  required Project project,
+  required EstimateItem item,
+  required Future<void> Function() onSaved,
+}) async {
+  final nameCtrl = TextEditingController(text: item.name);
+  final specCtrl = TextEditingController(text: item.spec);
+  final unitCtrl = TextEditingController(text: item.unit);
+  final qtyCtrl = TextEditingController(text: item.quantity.toString());
+  final priceCtrl = TextEditingController(
+    text: item.effectiveUnitPrice.toStringAsFixed(0),
+  );
+  var selectedCat = const ['재료비', '노무비', '경비', '기타'].contains(item.category)
+      ? item.category
+      : '기타';
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => _OwnedControllersScope(
+      controllers: [nameCtrl, specCtrl, unitCtrl, qtyCtrl, priceCtrl],
+      child: StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('내역 항목 수정'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCat,
+                  decoration: const InputDecoration(labelText: '비목 구분'),
+                  items: const ['재료비', '노무비', '경비', '기타']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setLocal(() => selectedCat = v);
+                  },
+                ),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: '품명'),
+                ),
+                TextField(
+                  controller: specCtrl,
+                  decoration: const InputDecoration(labelText: '규격'),
+                ),
+                TextField(
+                  controller: unitCtrl,
+                  decoration: const InputDecoration(labelText: '단위'),
+                ),
+                TextField(
+                  controller: qtyCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: '수량'),
+                ),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: '단가 (원)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('저장'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (saved != true || !context.mounted) return;
+  final qty = double.tryParse(qtyCtrl.text.trim()) ?? item.quantity;
+  final price = double.tryParse(priceCtrl.text.trim()) ?? item.effectiveUnitPrice;
+  item.category = selectedCat;
+  item.name = nameCtrl.text.trim().isEmpty ? item.name : nameCtrl.text.trim();
+  item.spec = specCtrl.text.trim();
+  item.unit = unitCtrl.text.trim().isEmpty ? item.unit : unitCtrl.text.trim();
+  item.quantity = qty > 0 ? qty : item.quantity;
+  item.unitPrice = price;
+  if (selectedCat == '재료비') {
+    item.materialUnitPrice = price;
+    item.laborUnitPrice = 0;
+    item.expenseUnitPrice = 0;
+  } else if (selectedCat == '노무비') {
+    item.materialUnitPrice = 0;
+    item.laborUnitPrice = price;
+    item.expenseUnitPrice = 0;
+  } else if (selectedCat == '경비') {
+    item.materialUnitPrice = 0;
+    item.laborUnitPrice = 0;
+    item.expenseUnitPrice = price;
+  }
+  await onSaved();
+}
+
 Future<void> _pickCatalogItemIntoProject({
   required BuildContext context,
   required Project project,
@@ -14667,11 +15516,6 @@ Future<String?> _textDialog(
   );
 }
 
-void _showReport(BuildContext context, Project p) {
-  final text = buildReport(p);
-  _preview(context, '출장복명서 미리보기', text);
-}
-
 void _showSiteBoq(BuildContext context, SiteRecord s) {
   final lines = BoqRuleEngine.create(s)
       .map((e) => '${e.category}\t${e.name}\t${e.spec}\t${e.unit}\t${e.qty}')
@@ -14688,14 +15532,17 @@ void _preview(BuildContext context, String title, String text) {
       initialChildSize: .85,
       builder: (context, controller) => Scaffold(
         appBar: AppBar(title: Text(title)),
-        body: SingleChildScrollView(
-          controller: controller,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SelectableText(text),
-            ],
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SelectableText(text),
+              ],
+            ),
           ),
         ),
       ),

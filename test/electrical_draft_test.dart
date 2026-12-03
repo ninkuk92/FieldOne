@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/electrical/electrical_catalog.dart';
-import '../lib/electrical/electrical_models.dart';
-import '../lib/electrical/electrical_rules.dart';
+import 'package:field_report_mvp/electrical/electrical_catalog.dart';
+import 'package:field_report_mvp/electrical/electrical_models.dart';
+import 'package:field_report_mvp/electrical/electrical_rules.dart';
 
 void main(){
   test('electrical entry IDs unique and independent',(){

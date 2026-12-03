@@ -1,0 +1,71 @@
+1/6 resources & HWPX package: PASS
+2/6 Dart imports, modules & test inventory: PASS
+3/6 survey navigation, bottom insets & building/pump coverage: PASS
+4/6 per-survey maps, backup & non-destructive restores: PASS
+5/6 2026 unit prices & legacy pump labor provenance: PASS
+6/6 safe photo delete & strict Windows APK build gate: PASS
+STATIC PASS
+PASS: app displayed version
+PASS: Windows builder version
+PASS: 00_START_APK_BUILD.cmd version
+PASS: 01_FINAL_UPDATE_APK_BUILD.cmd version
+PASS: building report scope and group getter
+PASS: building UI test label
+PASS: AGENTS.md
+PASS: HANDOVER.md
+PASS: CHANGELOG.md
+PASS: KNOWN_ISSUES.md
+PASS: .github/pull_request_template.md
+PASS: android/gradlew
+PASS: android/gradle/wrapper/gradle-wrapper.jar
+PASS: fieldone_updates_deploy/fieldone-updates/latest.json disabled
+PASS: update_distribution_template/fieldone-updates/latest.json disabled
+PASS: no APK or signing material in source
+Static consistency only; Flutter analyze/test/build still required.
+PASS: version display
+PASS: foreground timer and disposal
+PASS: resume recheck
+PASS: home only and modal update
+PASS: retry and atomic APK write
+PASS: APK checksum/size
+PASS: manual HTTPS redirects
+PASS: stable channel only
+PASS: backup before install
+PASS: all preference records snapshot
+PASS: private archive, CRC and retention
+PASS: native certificate/package/version guard
+PASS: Android installation approval
+PASS: installer permission declared
+PASS: test package separate
+PASS: crypto locked direct dependency
+PASS: approved release and CI dependency
+PASS: release signature and package checks
+PASS: test/sign/publish order
+PASS: draft then publish
+PASS: no app distribution credential
+PASS: executable manifest hash and size fixture
+PASS: manifest URL matches client
+PASS: reject wrong package
+PASS: reject wrong version
+PASS: reject wrong version name
+26 offline assertions/fixture checks passed. Flutter/Android runtime not exercised.
+PASS: PR and main verification only
+PASS: manual APK input
+PASS: manual guard for cache/build/upload
+PASS: independent automatic/manual concurrency
+PASS: full test gate before build
+PASS: all three offline checks plus CI check
+PASS: Flutter and pub caches
+PASS: Gradle cache
+PASS: ABI choice and unknown rejected
+PASS: artifact required
+PASS: no signing secrets in test CI
+PASS: release remains manual main approval
+PASS: release full validation then signing and publishing
+PASS: signing job Gradle cache read-only
+PASS: production protection and cleanup
+15 CI source assertions passed; real CI not run.
+
+Protected original assets/HWPX/workflow byte equality: 16 files PASS
+3 Excel adapter routes + 2 HWPX callback routes + HWPX generator + recalc guard PASS (source checks)
+Flutter analyze/test/build and document rendering NOT RUN (SDK unavailable).

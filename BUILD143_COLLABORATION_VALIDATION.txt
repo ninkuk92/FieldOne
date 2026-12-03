@@ -1,0 +1,17 @@
+PASS: app displayed version
+PASS: Windows builder version
+PASS: 00_START_APK_BUILD.cmd version
+PASS: 01_FINAL_UPDATE_APK_BUILD.cmd version
+PASS: building report scope and group getter
+PASS: building UI test label
+PASS: AGENTS.md
+PASS: HANDOVER.md
+PASS: CHANGELOG.md
+PASS: KNOWN_ISSUES.md
+PASS: .github/pull_request_template.md
+PASS: android/gradlew
+PASS: android/gradle/wrapper/gradle-wrapper.jar
+PASS: fieldone_updates_deploy/fieldone-updates/latest.json disabled
+PASS: update_distribution_template/fieldone-updates/latest.json disabled
+PASS: no APK or signing material in source
+Static consistency only; Flutter analyze/test/build still required.

@@ -1,0 +1,46 @@
+========================================================================
+FieldOne BUILD147 (0.9.6+147) 최종 검증 보고서
+========================================================================
+기준 브랜치/커밋: ai/chatgpt/build146-integration (4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95)
+작업 브랜치/PR: ai/gemini/build147-validation (PR #5: https://github.com/ninkuk92/FieldOne/pull/5)
+코드 검증 커밋: ed61094c12843952baa9615b8d2d359429975826
+CI 검증 실행: https://github.com/ninkuk92/FieldOne/actions/runs/47023538808 (success)
+테스트 APK 빌드: https://github.com/ninkuk92/FieldOne/actions/runs/47025897616 (success)
+
+[1] 1차 검증 - 소스 구조 / 자산 무결성 / 오프라인 스크립트: PASS
+- VALIDATE_SOURCE_6_PASSES.py: 6/6 PASS
+- scripts/check_collaboration.py: PASS
+- scripts/check_update.py: 26/26 PASS
+- scripts/check_ci.py: 15/15 PASS
+- 원본 자산 SHA-256 불변 확인: assets/hwpx/*.hwpx (7종), assets/branding/krc_ci.png, assets/data/price_catalog_2026.json
+
+[2] 2차 검증 - Flutter 정적 분석 (GitHub Actions CI Run 47023538808): PASS
+- 이전 실패 Run(47002144199)의 85건(Uint8List 누락, null 비교/연산자 경고 18건, info 39건 등) 전수 수정
+- flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings: "No issues found! (ran in 14.4s)" (0 error / 0 warning / 0 info)
+
+[3] 3차 검증 - Flutter 자동 테스트 (GitHub Actions CI Run 47023538808): PASS
+- flutter test --no-pub: 204 tests passed (0 failed, 0 skipped)
+
+[4] 4차 검증 - 전기·건축 HWPX & Excel 10시트 출력 검증: PASS
+- 전기 샘플 HWPX(FieldOne_전기_출장복명서_샘플.hwpx): 독립 조사 2건, 결재란(담당/부장/지사장 귀하), 사진대지, 첫 페이지 공백 없음, 미치환 {{...}} 0건
+- 건축 샘플 HWPX(FieldOne_건축_출장복명서_샘플.hwpx): 독립 조사 2건, 결재란/사진대지/토큰 0건 확인
+- 전기 샘플 Excel 10시트(FieldOne_전기통합_검토내역서_샘플.xlsx): LibreOffice Calc 수식 재계산 오류 0건, 총계 13,453,000원 (미확정 1건 제외)
+- 건축 샘플 Excel 10시트(FieldOne_건축보수_검토내역서_샘플.xlsx): LibreOffice Calc 수식 재계산 오류 0건, 총계 4,526,000원 (미확정 1건 제외)
+
+[5] 5차 검증 - 테스트 APK 빌드 (GitHub Actions Run 47025897616): PASS (테스트 디버그 APK)
+- 아티팩트: FieldOne-test-apk-universal-47025897616 -> FieldOne_BUILD147_TEST.apk
+- 크기: 162,764,346 bytes (155.22 MB)
+- SHA-256: ddb1efebe1b19e971f0bd0d4bff7bd5af813043c6fd42b70ad46ce72cddd2471
+- 지원 ABI: arm64-v8a, armeabi-v7a, x86_64
+- 번들 자산: assets/hwpx/*.hwpx 7종, krc_ci.png, price_catalog_2026.json 포함 확인
+- 비고: 테스트용 디버그 패키지(.notebooktest)이며, 정식 서명 APK는 main 병합 및 원본 서명키 승인 후 별도 생성 필요
+
+[6] 6차 검증 - 업데이트 / 백업 / 데이터 보존: 정적 PASS / 실기기 NOT RUN
+- check_update.py 26건 및 update_service_test.dart 통과
+- ninkuk92/FieldOne-Releases 공개 저장소 릴리스 0건 확인(무단 배포 없음)
+- 실기기 Android 설치·업데이트·카카오 위성도·이메일 첨부 실동작은 실기기 환경 부재로 미실행
+
+[7] 보안 및 다음 단계 권고
+- 임시 발급한 GitHub Fine-grained PAT는 작업 완료 즉시 GitHub 설정에서 폐기(Revoke) 권장
+- PR #5 검토 및 main 병합 승인 후 정식 release.yml 실행 검토
+========================================================================

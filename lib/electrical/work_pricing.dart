@@ -19,7 +19,9 @@ List<PriceCatalogEntry> workMaterialCandidates(
   for(final entry in entries) {
     if(entry.source!='2026 설계단가' || entry.material<=0 ||
       !entry.material.isFinite || entry.unit.trim()!=line.unit.trim() ||
-      normalizeWorkSpec(entry.spec)!=expected) continue;
+      normalizeWorkSpec(entry.spec)!=expected) {
+      continue;
+    }
     final haystack='${entry.name} ${entry.spec} ${entry.code}'.toUpperCase();
     if(!terms.every(haystack.contains)) continue;
     result.add(entry);

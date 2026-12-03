@@ -66,16 +66,13 @@ void main() {
     final book=xls.Excel.decodeBytes(bytes);
     expect(book.tables.keys.toList(),PanelExcelExporter.sheets);
     final detail=book['순공사비'];
-    expect(detail.cell(xls.CellIndex.indexByString('G4')).value.toString(),
-      contains('산출 가능'));
-    expect(detail.cell(xls.CellIndex.indexByString('G5')).value.toString(),
-      contains('검토 필요'));
-    // The unresolved line must not have a 0-won 
-    // The unresolved line must not have a fabricated 0-won amount.
-    expect(detail.cell(xls.CellIndex.indexByString('I5')).value, isNull);
-    expect(detail.cell(xls.CellIndex.indexByString('J5')).value, isNull);
-    expect(book['총괄표'].cell(xls.CellIndex.indexByString('B9')).value,
-      isNotNull); // independent arithmetic partial-total check value
+    final priced = detail.rows.indexWhere((r)=>r.length>15 && (r[15]?.value.toString()??'').contains('산출 가능'))+1;
+    final unpriced = detail.rows.indexWhere((r)=>r.length>15 && (r[15]?.value.toString()??'').contains('검토 필요'))+1;
+    expect(priced,greaterThan(0)); expect(unpriced,greaterThan(0));
+    expect(detail.cell(xls.CellIndex.indexByString('I$priced')).value,isA<xls.FormulaCellValue>());
+    expect(detail.cell(xls.CellIndex.indexByString('I$unpriced')).value,isNull);
+    expect(detail.cell(xls.CellIndex.indexByString('J$unpriced')).value,isNull);
+    expect(book['총괄표'].cell(xls.CellIndex.indexByString('E6')).value,isA<xls.FormulaCellValue>());
   });
   test('a totally unpriced panel remains a review-only workbook', () {
     final panel=ElectricalPanelRecord(id:'p1',panelType:'lv',
@@ -83,9 +80,10 @@ void main() {
     final bytes=PanelExcelExporter.build(projectTitle:'검토',
       projectId:'p',panels:[panel]);
     final doc=xls.Excel.decodeBytes(bytes);
-    expect(doc['순공사비'].cell(
-      xls.CellIndex.indexByString('J4')).value,isNull);
-    expect(doc['총괄표'].cell(
-      xls.CellIndex.indexByString('B8')).value,isNotNull);
+    final sh=doc['순공사비'];
+    final unpriced=sh.rows.indexWhere((r)=>r.length>15 && (r[15]?.value.toString()??'').contains('검토 필요'))+1;
+    expect(unpriced,greaterThan(0));
+    expect(sh.cell(xls.CellIndex.indexByString('I$unpriced')).value,isNull);
+    expect(doc['총괄표'].cell(xls.CellIndex.indexByString('I28')).value.toString(),contains('잠정'));
   });
 }

@@ -7,16 +7,24 @@ import 'price_catalog.dart';
 Future<PriceCatalogEntry?> showCatalogQuickSearch(
   BuildContext context, {
   String initialQuery = '',
+  CatalogSearchMode mode = CatalogSearchMode.all,
 }) {
   return showDialog<PriceCatalogEntry>(
     context: context,
-    builder: (_) => _CatalogQuickSearchDialog(initialQuery: initialQuery),
+    builder: (_) => _CatalogQuickSearchDialog(
+      initialQuery: initialQuery,
+      mode: mode,
+    ),
   );
 }
 
 class _CatalogQuickSearchDialog extends StatefulWidget {
-  const _CatalogQuickSearchDialog({required this.initialQuery});
+  const _CatalogQuickSearchDialog({
+    required this.initialQuery,
+    this.mode = CatalogSearchMode.all,
+  });
   final String initialQuery;
+  final CatalogSearchMode mode;
 
   @override
   State<_CatalogQuickSearchDialog> createState() =>
@@ -55,27 +63,30 @@ class _CatalogQuickSearchDialogState extends State<_CatalogQuickSearchDialog> {
     super.dispose();
   }
 
+  String get _dialogTitle {
+    switch (widget.mode) {
+      case CatalogSearchMode.material:
+        return '2026 재료비(자재) 단가 검색';
+      case CatalogSearchMode.labor:
+        return '2026 노무비(품셈·일위대가) 검색';
+      case CatalogSearchMode.expense:
+        return '2026 경비(중장비·운반·임대) 검색';
+      case CatalogSearchMode.all:
+        return '2026 설계단가 · 표준품셈 검색';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final terms = _query.text
-        .trim()
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
-        .toList();
-    final filtered = _all
-        .where((e) {
-          if (terms.isEmpty) return true;
-          final hay =
-              '${e.name} ${e.spec} ${e.unit} ${e.source} ${e.code} ${e.domain}'
-                  .toLowerCase();
-          return terms.every(hay.contains);
-        })
-        .take(50)
-        .toList(growable: false);
+    final filtered = PriceCatalogRepository.instance.search(
+      _all,
+      query: _query.text,
+      mode: widget.mode,
+      limit: 60,
+    );
 
     return AlertDialog(
-      title: const Text('2026 설계단가 · 표준품셈 검색'),
+      title: Text(_dialogTitle),
       content: SizedBox(
         width: 520,
         height: 440,
@@ -86,8 +97,10 @@ class _CatalogQuickSearchDialogState extends State<_CatalogQuickSearchDialog> {
               autofocus: true,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                labelText: '품명 · 규격 · 코드 검색',
-                hintText: '예: 도막방수, 케이블, 전동기, 펌프',
+                labelText: '품명 · 규격(kW/mm) · 코드 검색',
+                hintText: widget.mode == CatalogSearchMode.expense
+                    ? '예: 크레인, 굴삭기, 덤프, 카고, 양중, 운반'
+                    : '예: 배수펌프 2.2kW, 제수밸브 D300, 케이블',
                 suffixIcon: _query.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear),
@@ -111,12 +124,17 @@ class _CatalogQuickSearchDialogState extends State<_CatalogQuickSearchDialog> {
                           separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (_, idx) {
                             final e = filtered[idx];
+                            final specText = e.effectiveSpec;
                             final total = e.total > 0
                                 ? e.total
                                 : (e.material + e.labor + e.expense);
                             return ListTile(
                               dense: true,
-                              title: Text('${e.name} (${e.spec})'),
+                              title: Text(
+                                specText.isEmpty
+                                    ? e.name
+                                    : '${e.name} [$specText]',
+                              ),
                               subtitle: Text(
                                 '${e.source} · ${e.code} · ${e.unit}\n'
                                 '재료 ${_won.format(e.material)} / 노무 ${_won.format(e.labor)} / 경비 ${_won.format(e.expense)}',
@@ -138,7 +156,7 @@ class _CatalogQuickSearchDialogState extends State<_CatalogQuickSearchDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('닫기'),
+          child: const Text('닫기 (없으면 직접입력)'),
         ),
       ],
     );

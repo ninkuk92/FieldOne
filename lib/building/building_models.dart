@@ -11,7 +11,7 @@ class BuildingSurveyItem {
     required this.operation,required this.count,
     this.lengthM,this.widthM,this.deductionM2=0,this.directQuantity,
     this.removalQuantity,this.crackWidthMm,this.memo='',this.measureNote='',
-    this.prices=const [],this.surveyNo=''});
+    this.prices=const [],this.surveyNo='',this.photoPaths=const []});
   final String id,kindId,facility,position,specification,defect,method;
   /// Optional display number for linking multiple items to one survey site.
   final String surveyNo;
@@ -30,6 +30,7 @@ class BuildingSurveyItem {
   final double? crackWidthMm;
   final String memo,measureNote;
   final List<BuildingCostInput> prices;
+  final List<String> photoPaths;
 
   BuildingSurveyItem withPrices(List<BuildingCostInput> edited)=>BuildingSurveyItem(
     id:id,kindId:kindId,facility:facility,position:position,
@@ -37,7 +38,7 @@ class BuildingSurveyItem {
     operation:operation,count:count,lengthM:lengthM,widthM:widthM,
     deductionM2:deductionM2,directQuantity:directQuantity,
     removalQuantity:removalQuantity,crackWidthMm:crackWidthMm,
-    memo:memo,measureNote:measureNote,prices:edited,surveyNo:surveyNo);
+    memo:memo,measureNote:measureNote,prices:edited,surveyNo:surveyNo,photoPaths:photoPaths);
 
   Map<String,dynamic> toJson()=>{
     'id':id,'kindId':kindId,'surveyNo':surveyNo,
@@ -48,6 +49,7 @@ class BuildingSurveyItem {
     'directQuantity':directQuantity,'removalQuantity':removalQuantity,
     'crackWidthMm':crackWidthMm,'memo':memo,'measureNote':measureNote,
     'prices':prices.map((e)=>e.toJson()).toList(),
+    if(photoPaths.isNotEmpty)'photoPaths':photoPaths,
   };
   factory BuildingSurveyItem.fromJson(Map<String,dynamic> x)=>BuildingSurveyItem(
     id:x['id'] as String? ?? '',kindId:x['kindId'] as String? ?? '',
@@ -66,6 +68,7 @@ class BuildingSurveyItem {
     memo:x['memo'] as String? ?? '',measureNote:x['measureNote'] as String? ?? '',
     prices:(x['prices'] as List<dynamic>? ?? const []).map((v)=>
       BuildingCostInput.fromJson(Map<String,dynamic>.from(v as Map))).toList(),
+    photoPaths:(x['photoPaths'] as List<dynamic>? ?? const []).whereType<String>().toList(),
   );
 }
 

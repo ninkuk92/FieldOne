@@ -31,9 +31,13 @@ List<PanelPriceCandidate> panelCatalogCandidates(
   final matched = <PanelPriceCandidate>[];
   for (final e in entries) {
     if (e.source != '2026 설계단가' || e.material <= 0 ||
-        !e.material.isFinite || e.unit.trim() != line.unit.trim()) continue;
+        !e.material.isFinite || e.unit.trim() != line.unit.trim()) {
+      continue;
+    }
     if (requestedSpec.isNotEmpty &&
-        normalizePanelSpec(e.spec) != requestedSpec) continue;
+        normalizePanelSpec(e.spec) != requestedSpec) {
+      continue;
+    }
     final haystack = '${e.name} ${e.spec} ${e.code}'.toUpperCase();
     if (!terms.every(haystack.contains)) continue;
     matched.add(PanelPriceCandidate(e, e.material));
