@@ -1,3 +1,8 @@
+## BUILD147 추가 회귀 검증 (버전 변경 없음)
+- 전기·건축 공통 HWPX R02 출력, 공종별 위치 분리, 원본 데이터 불변 검사 추가.
+- 두 조사 내역이 각 소계를 거쳐 전체 총괄표로 연결되는지, 미확정 금액이 공란인지 검사 추가.
+- 앱 코드·기계 원본 양식·서명·저장 스키마 변경 없음. 정식 공개 배포 미수행.
+
 ## BUILD147 (0.9.6+147)
 - `lib/main.dart`, `lib/review/review_ui.dart`에 `dart:typed_data` import 복원(`Uint8List` 컴파일 오류 25건 해소) 및 미사용 private 함수 3건 제거.
 - `flutter analyze` 경고 18건(`unnecessary_null_comparison`, `invalid_null_aware_operator`, `dead_code`) 및 정보 39건(`curly_braces_in_flow_control_structures`, `dangling_library_doc_comments`, `use_super_parameters`, `unnecessary_brace_in_string_interps`, `unnecessary_underscores`, `prefer_interpolation_to_compose_strings`, `avoid_relative_lib_imports`) 전수 수정 → **0 issues**.
