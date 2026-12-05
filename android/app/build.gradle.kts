@@ -57,7 +57,7 @@ android {
     buildTypes {
         getByName("debug") {
             // Separate app/data namespace avoids INSTALL_FAILED_UPDATE_INCOMPATIBLE.
-            applicationIdSuffix = ".notebooktest"
+            applicationIdSuffix = ".notebooktest135"
             versionNameSuffix = "-notebooktest"
             signingConfig = signingConfigs.getByName("debug")
         }
