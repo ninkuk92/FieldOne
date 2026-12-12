@@ -71,7 +71,17 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
       decoration:InputDecoration(labelText:label));
   }
 
-  Future<void> _edit({BuildingSurveyItem? old}) async {
+  String _nextSurveyNo() {
+    var next = 1;
+    for (final item in _items) {
+      final number = int.tryParse(item.surveyNo.trim());
+      if (number != null && number >= next) next = number + 1;
+    }
+    while (_surveyGroups.containsKey('$next')) { next++; }
+    return '$next';
+  }
+
+  Future<void> _edit({BuildingSurveyItem? old, BuildingSurveyItem? group}) async {
     var kindId=old?.kindId??buildingKinds.first.id;
     var scope=old?.scope??'partial';
     var operation=old?.operation??'repair';
@@ -79,8 +89,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     var method=old?.method??buildingMethodsFor(kindId,defect).first;
     var direct=old?.directQuantity!=null;
     final photoPaths=List<String>.from(old?.photoPaths??const []);
-    final surveyNo=TextEditingController(text:old?.surveyNo??'');
-    final facility=TextEditingController(text:old?.facility??'');
+    final surveyNo=TextEditingController(text:old?.surveyNo??group?.surveyNo??_nextSurveyNo());
+    final facility=TextEditingController(text:old?.facility??group?.facility??
+      (widget.projectMeta?.area.trim().isNotEmpty == true ? widget.projectMeta!.area.trim() : widget.projectTitle));
     final position=TextEditingController(text:old?.position??'');
     final specification=TextEditingController(text:old?.specification??'');
     final count=TextEditingController(text:old?.count.toString()??'1');
@@ -105,7 +116,8 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         final recommended=buildingMethodsFor(kindId,defect);
         final visibleMethods=<String>{...recommended,if(method.isNotEmpty)method}.toList();
         return AlertDialog(
-          title:Text(old==null?'건축 보수 조사 추가':'건축 조사 수정'),
+          insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:20),
+          title:Text(old==null?(group==null?'건축 보수 조사 추가':'보수공종 추가'):'건축 조사 수정'),
           content:SizedBox(width:430,child:SingleChildScrollView(child:Column(
             mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
             children:[
@@ -693,6 +705,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         children:[
           Padding(padding:const EdgeInsets.fromLTRB(12,0,12,6),
             child:Wrap(spacing:8,runSpacing:6,children:[
+              if(!_locked && group.value.first.surveyNo.trim().isNotEmpty)
+                FilledButton.tonalIcon(onPressed:()=>_edit(group:group.value.first),
+                  icon:const Icon(Icons.add),label:const Text('보수공종 추가')),
               OutlinedButton.icon(
                 onPressed:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
                   builder:(_)=>SurveyLocationMapPage(
@@ -726,6 +741,10 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
               padding:const EdgeInsets.fromLTRB(16,4,16,4),
               child:Align(alignment:Alignment.centerLeft,
                 child:Text('검토 필요: $issue',style:const TextStyle(color:Colors.deepOrange)))),
+            ExpansionTile(
+              title:const Text('내역 및 단가 검토'),
+              subtitle:Text('검토 ${estimate.unresolved}건 · 필요할 때 펼치기'),
+              children:[
             for(final row in estimate.rows)ListTile(
               title:Text('${row.label} · ${row.quantity?.toStringAsFixed(3)??'미확정'} ${row.unit}'),
               subtitle:Text('${row.status}: ${row.reason}'
@@ -742,6 +761,8 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                   OutlinedButton(onPressed:_locked?null:()=>_editCost(item,stage),
                     child:Text('${buildingExpenseStages[stage]} ${item.prices.any((x)=>x.stage==stage)?'수정':'추가'}')),
               ])),
+              ],
+            ),
             Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),
               child:Row(children:[
                 OutlinedButton.icon(onPressed:_locked?null:()=>_edit(old:item),
