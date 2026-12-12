@@ -1,3 +1,10 @@
+# BUILD148 기반 조사 UX 개선 후보 — ChatGPT (2026-12-13)
+- 기준: main 9fdb416f04c2d0ae9a6e96462252de991e599e3a; 후보 브랜치 ai/chatgpt/simplify-survey-ux. 배포 버전은 검증 전이므로 0.9.6+148 유지.
+- 전기: 조사 목록 우선, 신규/동일 조사 설비 추가, 기존 시설명/조사번호 재사용, 상세 편집 분리, 삭제/취소 확인, 기존 상태값 보존.
+- 건축: 자동 조사번호 및 시설명, 동일 조사 보수공종 추가, 상세 단가 접기. 산출식 및 기존 데이터 키, 기계 코드와 원본 양식 변경 없음.
+- 수정: lib/electrical/electrical_ui.dart, lib/building/building_ui.dart, test/survey_ux_candidate_test.dart, HANDOVER.md, CHANGELOG.md.
+- 검증: 변경 문자열 일치 및 변경 범위 확인만 수행. Flutter analyze/test, APK, 실기기, 교차 검토는 미완료. PR CI 확인 및 승인 후 버전 동기화, 테스트 APK 생성. 정식 배포는 원본 서명키 복구 후 별도 승인.
+
 # BUILD147 인수인계 (최신 - Gemini)
 - 작업자(AI): Gemini
 - 기준 버전 / 커밋 SHA: BUILD146 (`0.9.6+146`) / `4a6fcfb6ce5f72bc92c1779f1b74a894314f2a95`

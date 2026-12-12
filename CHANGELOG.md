@@ -1,3 +1,8 @@
+## BUILD148 기반 UX 개선 후보 (미배포)
+- 전기 조사 목록 우선, 신규 조사 및 기존 조사에 설비 추가, 입력 화면 분리, 삭제/취소 확인.
+- 건축 기존 조사에 보수공종 추가, 조사번호 자동 제안, 내역/단가 검토 접기.
+- 저장 스키마·산출식·기계 양식 불변. CI 및 APK 미검증.
+
 ## BUILD147 (0.9.6+147)
 - `lib/main.dart`, `lib/review/review_ui.dart`에 `dart:typed_data` import 복원(`Uint8List` 컴파일 오류 25건 해소) 및 미사용 private 함수 3건 제거.
 - `flutter analyze` 경고 18건(`unnecessary_null_comparison`, `invalid_null_aware_operator`, `dead_code`) 및 정보 39건(`curly_braces_in_flow_control_structures`, `dangling_library_doc_comments`, `use_super_parameters`, `unnecessary_brace_in_string_interps`, `unnecessary_underscores`, `prefer_interpolation_to_compose_strings`, `avoid_relative_lib_imports`) 전수 수정 → **0 issues**.

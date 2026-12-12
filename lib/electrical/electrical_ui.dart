@@ -45,6 +45,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
   String _condition = '확인 필요';
   String _actionPlan = '교체';
   String? _editingId;
+  bool _editorOpen = false;
   List<String> _photoPaths = <String>[];
   List<ElectricalDraftItem> _items = <ElectricalDraftItem>[];
   bool _loaded = false;
@@ -140,6 +141,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
       return;
     }
     setState(() {
+      _editorOpen = true;
       _editingId = item.id;
       _selectedId = item.catalogId;
       _selectedSpec = selected.specExamples.contains(item.specification)
@@ -167,8 +169,31 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
     }
   }
 
+  String _nextSurveyNo() {
+    var next = 1;
+    for (final item in _items) {
+      final number = int.tryParse(item.surveyNo.trim());
+      if (number != null && number >= next) next = number + 1;
+    }
+    while (_surveyGroups.containsKey('$next')) { next++; }
+    return '$next';
+  }
+
+  void _newSurvey({ElectricalDraftItem? group}) {
+    _resetEditor();
+    setState(() {
+      _editorOpen = true;
+      _surveyNo.text = group != null && group.surveyNo.trim().isNotEmpty
+          ? group.surveyNo : _nextSurveyNo();
+      _facility.text = group?.facility ?? (widget.projectMeta?.area.trim().isNotEmpty == true
+          ? widget.projectMeta!.area.trim() : widget.projectTitle);
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
   void _resetEditor() {
     setState(() {
+      _editorOpen = false;
       _editingId = null;
       _selectedId = electricalCatalog.first.id;
       _selectedSpec = electricalCatalog.first.specExamples.first;
@@ -230,7 +255,6 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
       await _persist(next);
       if (!mounted) return;
       _resetEditor();
-      setState(() { _surveyNo.text = item.surveyNo; _facility.text = item.facility; });
       _message('전기 조사 저장 완료. 아래 목록과 내역서 만들기에서 바로 확인할 수 있습니다.');
     } catch (error) {
       if (mounted) _message('전기 조사 저장 실패(기존 자료 보존): $error');
@@ -340,8 +364,8 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
               onPressed: _loaded && !_locked ? () => _openElectricalReport() : null,
               icon: const Icon(Icons.description_outlined),
             ),
-            TextButton.icon(
-              onPressed: _loaded && !_locked ? _add : null,
+            if (_editorOpen) TextButton.icon(
+              onPressed: _loaded && !_locked && _editorOpen ? _add : null,
               icon: Icon(_editingId == null ? Icons.save_outlined : Icons.check),
               label: Text(_editingId == null ? '저장' : '수정저장'),
             ),
@@ -359,6 +383,10 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
+              if (!_editorOpen && _loaded && !_locked)
+                FilledButton.icon(onPressed: () => _newSurvey(),
+                  icon: const Icon(Icons.add), label: const Text('조사 추가')),
+              if (_editorOpen) ...<Widget>[
               Text(
                 _editingId == null ? '전기설비 조사 등록' : '기존 전기설비 조사 수정',
                 style: Theme.of(context).textTheme.titleMedium,
@@ -475,7 +503,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                 controller: _quantity,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                  labelText: '실제 설치수량 (${_entry.unit})',
+                  labelText: '수량 (${_entry.unit})',
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -485,7 +513,8 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                   controller: _allowance,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
-                    labelText: '케이블 자재할증률(%, 미입력 시 검토 필요)',
+                    labelText: '케이블 자재할증률(%)',
+                    helperText: '선택 입력 · 미입력 시 내역 검토 필요',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -498,7 +527,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                   labelText: '설비 상태',
                   border: OutlineInputBorder(),
                 ),
-                items: const ['확인 필요', '정상', '불량', '운전불가']
+                items: <String>{'확인 필요', '정상', '불량', '운전불가', _condition}
                     .map(
                       (value) => DropdownMenuItem<String>(
                         value: value,
@@ -518,7 +547,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                   labelText: '조치 계획',
                   border: OutlineInputBorder(),
                 ),
-                items: const ['신설', '교체', '보수', '철거', '유지관리']
+                items: <String>{'신설', '교체', '보수', '철거', '유지관리', _actionPlan}
                     .map(
                       (value) => DropdownMenuItem<String>(
                         value: value,
@@ -610,11 +639,19 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                 icon: Icon(_editingId == null ? Icons.add : Icons.save_outlined),
                 label: Text(_editingId == null ? '전기 설비 조사 저장' : '수정 내용 저장'),
               ),
-              if (_editingId != null)
-                TextButton(
-                  onPressed: _resetEditor,
-                  child: const Text('수정 취소 · 새 조사 입력'),
-                ),
+              TextButton(
+                onPressed: () async {
+                  final discard = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                    title: const Text('입력 취소'), content: const Text('저장하지 않은 입력을 취소하시겠습니까?'),
+                    actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('계속 입력')),
+                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('취소하기'))],
+                  ));
+                  if (discard == true && mounted) _resetEditor();
+                },
+                child: const Text('입력 취소 · 조사 목록'),
+              ),
+              ],
+              if (!_editorOpen) ...<Widget>[
               const SizedBox(height: 20),
               Text(
                 '전기설비 현장조사 (${_surveyGroups.length}건 / 설비 ${_items.length}개)',
@@ -634,7 +671,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                 const Card(
                   child: Padding(
                     padding: EdgeInsets.all(18),
-                    child: Text('등록된 전기설비가 없습니다. 위에서 조사번호와 시설명을 입력해 저장하세요.'),
+                    child: Text('등록된 전기설비가 없습니다. 위의 조사 추가 버튼으로 시작하세요.'),
                   ),
                 ),
               for (final group in _surveyGroups.entries)
@@ -655,6 +692,9 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                           spacing: 8,
                           runSpacing: 6,
                           children: [
+                            if (!_locked && group.value.first.surveyNo.trim().isNotEmpty)
+                              FilledButton.tonalIcon(onPressed: () => _newSurvey(group: group.value.first),
+                                icon: const Icon(Icons.add), label: const Text('설비 추가')),
                             OutlinedButton.icon(
                               onPressed: () => _openLocationMap(
                                 surveyId: group.key,
@@ -697,10 +737,17 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                                     '시공 ${item.quantity} ${entry.unit} · 자재 $material · 노무 ${result.laborQuantity} ${entry.unit}',
                                   ),
                                   isThreeLine: true,
+                                  onTap: _locked ? null : () => _startEdit(item),
                                   trailing: IconButton(
                                     icon: const Icon(Icons.delete_outline),
                                     tooltip: '삭제',
-                                    onPressed: () async {
+                                    onPressed: _locked ? null : () async {
+                                      final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                                        title: const Text('설비 삭제'), content: Text('${entry.name} 조사자료를 삭제하시겠습니까?'),
+                                        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+                                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('삭제'))],
+                                      ));
+                                      if (confirmed != true || !mounted) return;
                                       try {
                                         await _persist(
                                           _items.where((x) => x.id != item.id).toList(),
@@ -720,12 +767,12 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                                     spacing: 8,
                                     children: [
                                       OutlinedButton.icon(
-                                        onPressed: () => _startEdit(item),
+                                        onPressed: _locked ? null : () => _startEdit(item),
                                         icon: const Icon(Icons.edit_outlined, size: 18),
                                         label: const Text('수정하기'),
                                       ),
                                       if (workKinds.containsKey(item.catalogId))
-                                        OutlinedButton.icon(onPressed: () => _linkEstimate(item), icon: const Icon(Icons.calculate_outlined), label: const Text('내역 연결')),
+                                        OutlinedButton.icon(onPressed: _locked ? null : () => _linkEstimate(item), icon: const Icon(Icons.calculate_outlined), label: const Text('내역 연결')),
                                     ],
                                   ),
                                 ),
@@ -804,6 +851,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                   ),
                 ),
               ),
+              ],
               const SizedBox(height: 32),
             ],
           ),
