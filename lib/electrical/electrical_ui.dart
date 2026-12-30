@@ -1,7 +1,6 @@
 import 'dart:io';
 
-import '../discipline_report.dart';
-import '../discipline_export_adapter.dart';
+import '../discipline_report_pages.dart';
 import '../krc_excel_standard.dart';
 import '../photo_storage.dart';
 import '../survey_location_map.dart';
@@ -12,8 +11,7 @@ import 'electrical_catalog.dart';
 import 'electrical_models.dart';
 import 'electrical_draft_link.dart';
 import 'electrical_rules.dart';
-import 'panel_ui.dart';
-import 'work_ui.dart';
+import 'electrical_estimate_hub.dart';
 import 'work_models.dart';
 import 'work_rules.dart';
 
@@ -281,9 +279,9 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
 
   Future<void> _openWorkPage({String? focusWorkId}) async {
     await Navigator.push<void>(context, MaterialPageRoute(
-      builder: (_) => ElectricalWorkPage(
+      builder: (_) => ElectricalEstimateHubPage(
         projectId: widget.projectId, projectTitle: widget.projectTitle,
-        focusWorkId: focusWorkId,
+        projectMeta: widget.projectMeta, focusWorkId: focusWorkId,
       ),
     ));
     if (!mounted) return;
@@ -421,36 +419,15 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
 
   void _openElectricalReport({List<ElectricalDraftItem>? subset}) {
     final target = subset ?? _items;
-    final rows = <DisciplineReportRow>[
-      for (final item in target)
-        DisciplineReportRow(
-          indexLabel: item.surveyNo.isEmpty ? '기존' : item.surveyNo,
-          facility: item.facility.isEmpty ? widget.projectTitle : item.facility,
-          location: item.position,
-          spec: '${findElectricalCatalogEntry(item.catalogId)?.name ?? item.catalogId} (${item.specification})',
-          condition: item.condition,
-          actionPlan: item.actionPlan,
-          memo: item.memo,
-        ),
-    ];
-    Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => DisciplineReportPage(
-          disciplineTitle: '전기설비',
-          projectId: widget.projectId,
-          projectTitle: widget.projectTitle,
-          meta: widget.projectMeta,
-          rows: rows,
-          onExportCustomFile: () => exportDisciplineReport(
-            meta: widget.projectMeta ?? ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
-            discipline:'electrical', title:'전기설비', rows:[
-              for(final item in target) DisciplineReportInput(id:item.id,surveyNo:item.surveyNo,
-                facility:item.facility,location:item.position,spec:'${findElectricalCatalogEntry(item.catalogId)?.name??item.catalogId} / ${item.specification} / ${item.quantity} ${findElectricalCatalogEntry(item.catalogId)?.unit??""}',condition:item.condition,action:item.actionPlan,memo:item.memo,photos:item.photoPaths),
-            ]),
-        ),
-      ),
-    );
+    if (target.isEmpty) {
+      _message('전기 조사를 먼저 등록하세요.');
+      return;
+    }
+    final meta = widget.projectMeta ?? ExcelProjectMeta(
+      projectId: widget.projectId, projectTitle: widget.projectTitle);
+    Navigator.push<void>(context, MaterialPageRoute<void>(
+      builder: (_) => electricalReportPage(meta, target, totalSurveyGroups: _surveyGroups.length),
+    ));
   }
 
   void _openLocationMap({String? surveyId, String? title}) {
@@ -961,32 +938,20 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                             icon: const Icon(Icons.description_outlined),
                             label: const Text('전기 복명서·이메일'),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: () => Navigator.push<void>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ElectricalPanelPage(
+                          FilledButton.tonalIcon(
+                            onPressed: _loaded && !_locked ? () => Navigator.push<void>(
+                              context, MaterialPageRoute<void>(
+                                builder: (_) => ElectricalEstimateHubPage(
                                   projectId: widget.projectId,
                                   projectTitle: widget.projectTitle,
                                   projectMeta: widget.projectMeta,
                                 ),
                               ),
-                            ),
-                            icon: const Icon(Icons.space_dashboard_outlined),
-                            label: const Text('배전반·MCC 내역'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => _openWorkPage(),
-                            icon: const Icon(Icons.electrical_services),
-                            label: const Text('전동기·케이블 시공내역'),
+                            ) : null,
+                            icon: const Icon(Icons.table_view_outlined),
+                            label: const Text('전기 통합 내역서·Excel'),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 8),
-                      ElectricalIntegratedExportButton(
-                        projectId: widget.projectId,
-                        projectTitle: widget.projectTitle,
-                        projectMeta: widget.projectMeta,
                       ),
                     ],
                   ),

@@ -1,4 +1,5 @@
 import 'electrical_models.dart';
+import 'electrical_catalog.dart';
 import 'work_models.dart';
 
 /// The stable survey-item ID is the link identity, not the equipment spec.
@@ -140,4 +141,30 @@ Map<String, String> electricalLinkWarnings(
     }
   }
   return result;
+}
+
+/// Only stable draft links are certain. Manual panels/work may correspond to
+/// a survey, but are never silently merged or counted as linked.
+String? unlinkedElectricalSurveyWarning(
+    Iterable<ElectricalDraftItem> items, Iterable<ElectricalWorkRecord> works) {
+  final linked = works.map((w) => w.id).toSet();
+  final missing = items.where((i) =>
+    workKinds.containsKey(i.catalogId) &&
+    const {'신설', '교체', '철거'}.contains(i.actionPlan) &&
+    !linked.contains('draft:${i.id}')).toList();
+  if (missing.isEmpty) return null;
+  final names = missing.take(6).map((i) =>
+    '${i.surveyNo.isEmpty ? "번호 미지정" : "조사 ${i.surveyNo}"} · '
+    '${findElectricalCatalogEntry(i.catalogId)?.name ?? i.catalogId}').join(', ');
+  return '연결 ID 없는 조사 ${missing.length}건: $names'
+    '${missing.length > 6 ? " 외" : ""}. 배전반 등 수동 내역과 대조해 누락·중복을 확인하세요.';
+}
+
+/// Panel, maintenance and other unsupported actions require manual comparison;
+/// they must not be presented as broken automatic links.
+String? electricalManualReviewWarning(Iterable<ElectricalDraftItem> items) {
+  final manual = items.where((i) => !workKinds.containsKey(i.catalogId) ||
+    !const {'신설', '교체', '철거'}.contains(i.actionPlan)).toList();
+  if (manual.isEmpty) return null;
+  return '자동 연결 대상이 아닌 조사 ${manual.length}건은 배전반·시공 내역과 수동 대조하세요.';
 }

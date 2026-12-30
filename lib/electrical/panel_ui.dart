@@ -14,16 +14,19 @@ import '../price_catalog.dart';
 /// It preserves original machine-project JSON and existing electrical drafts.
 class ElectricalPanelPage extends StatefulWidget {
   const ElectricalPanelPage({super.key, required this.projectId,
-    required this.projectTitle,this.projectMeta});
+    required this.projectTitle,this.projectMeta,this.embedded=false,this.focusPanelId});
   final String projectId;
   final String projectTitle;
   final ExcelProjectMeta? projectMeta;
+  final bool embedded;
+  final String? focusPanelId;
   @override
   State<ElectricalPanelPage> createState() => _ElectricalPanelPageState();
 }
 
 class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
   List<ElectricalPanelRecord> _panels = <ElectricalPanelRecord>[];
+  String? _lastSavedRaw;
   bool _loaded = false;
   bool _locked = false;
   bool _exporting = false;
@@ -41,7 +44,7 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
       final panels = raw == null ? <ElectricalPanelRecord>[] :
         ElectricalPanelCollection.decode(raw, widget.projectId).panels;
       if (!mounted) return;
-      setState(() { _panels = panels; _loaded = true; });
+      setState(() { _panels = panels; _lastSavedRaw = raw; _loaded = true; });
     } catch (error) {
       if (!mounted) return;
       setState(() { _loaded = true; _locked = true; });
@@ -52,12 +55,16 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
     if (_locked) return false;
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      if (prefs.getString(_storageKey) != _lastSavedRaw) {
+        throw StateError('다른 화면에서 배전반 내역이 변경되었습니다. 다시 열어 확인하세요.');
+      }
       final encoded = ElectricalPanelCollection(
         projectId: widget.projectId, panels: next).encode();
       if (!await prefs.setString(_storageKey, encoded)) {
         throw StateError('저장소 쓰기가 거부되었습니다.');
       }
-      if (mounted) setState(() => _panels = next);
+      if (mounted) setState(() { _panels = next; _lastSavedRaw = encoded; });
       return true;
     } catch (e) {
       _info('저장 실패: $e');
@@ -175,8 +182,9 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('배전반 구성품별 내역 · 검토용')),
+    appBar: widget.embedded ? null : AppBar(title: const Text('배전반 구성품별 내역 · 검토용')),
     floatingActionButton: _loaded && !_locked ? FloatingActionButton.extended(
+      heroTag: 'electrical-panel-add',
       onPressed: _newPanel, icon: const Icon(Icons.add),
       label: const Text('배전반 추가')) : null,
     body: SafeArea(top:false, minimum:const EdgeInsets.only(bottom:72), child:ListView(padding: const EdgeInsets.fromLTRB(16,16,16,96), children: <Widget>[
@@ -188,13 +196,13 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
       const Text('전기공사 표준품셈 원문/견적서가 등록되지 않은 항목은 '
         '0원으로 채우지 않고 검토 필요로 둡니다.'),
       const SizedBox(height: 12),
-      FilledButton.icon(
+      if (!widget.embedded) FilledButton.icon(
         onPressed: _loaded && !_locked && _panels.isNotEmpty && !_exporting
           ? _exportExcel : null,
         icon: const Icon(Icons.table_view),
         label: Text(_exporting ? 'Excel 생성 중…' : '전기 배전반 Excel 10시트 · 검토용 출력'),
       ),
-      const Text('미확정 항목은 금액 공란으로 출력합니다. 기계 내역서와 별도 파일입니다.',
+      if (!widget.embedded) const Text('미확정 항목은 금액 공란으로 출력합니다. 기계 내역서와 별도 파일입니다.',
         style: TextStyle(fontSize: 12)),
       if (!_loaded) const Center(child: CircularProgressIndicator()),
       if (_locked) const Card(child: ListTile(
@@ -203,7 +211,11 @@ class _ElectricalPanelPageState extends State<ElectricalPanelPage> {
       if (_loaded && _panels.isEmpty && !_locked)
         const Padding(padding: EdgeInsets.symmetric(vertical: 24),
           child: Text('등록된 배전반이 없습니다. 아래 + 버튼에서 조사건을 추가하세요.')),
-      for (final panel in _panels) Card(child: Column(children: [ListTile(
+      for (final panel in [
+        ..._panels.where((p) => p.id == widget.focusPanelId),
+        ..._panels.where((p) => p.id != widget.focusPanelId),
+      ]) Card(child: Column(children: [ListTile(
+        selected: panel.id == widget.focusPanelId,
         title: Text('${panel.name} · ${panelTypeLabels[panel.panelType] ?? panel.panelType}'),
         subtitle: Text('${panel.action == 'full' ? '전체교체' : '부분교체'}'
           ' · ${panel.lines.length}개 검토 행 · 검토 필요 '
@@ -548,7 +560,7 @@ class _ElectricalPanelEditorState extends State<_ElectricalPanelEditor> {
       ? '' : ' · 계산금액 ${won(row.amount!)}';
     return Scaffold(
       appBar: AppBar(title: Text(_panel.name)),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _addLine,
+      floatingActionButton: FloatingActionButton.extended(heroTag: 'electrical-panel-line-add', onPressed: _addLine,
         icon: const Icon(Icons.add), label: const Text('구성품·작업 추가')),
       body: SafeArea(top:false,minimum:const EdgeInsets.only(bottom:72),child:ListView(padding: const EdgeInsets.fromLTRB(12,12,12,96), children: [
         Text('${panelTypeLabels[_panel.panelType] ?? _panel.panelType} · '

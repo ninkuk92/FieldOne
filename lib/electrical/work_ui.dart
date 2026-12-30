@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../catalog_search_dialog.dart';
 import '../estimate_preview_page.dart';
+import '../document_file_actions.dart';
 import '../krc_excel_standard.dart';
 import '../price_catalog.dart';
 import 'electrical_catalog.dart';
@@ -22,7 +23,12 @@ Map<String,String> _readLinkWarnings(SharedPreferences prefs,String project,
     final raw=prefs.getString('electrical_draft_v1_$project');
     final items=raw==null ? <ElectricalDraftItem>[] :
       ElectricalDraft.decode(raw,project).items;
-    return electricalLinkWarnings(items,works);
+    final warnings = electricalLinkWarnings(items,works);
+    final unlinked = unlinkedElectricalSurveyWarning(items,works);
+    if (unlinked != null) warnings['*unlinked'] = unlinked;
+    final manual = electricalManualReviewWarning(items);
+    if (manual != null) warnings['*manual'] = manual;
+    return warnings;
   } catch (_) {
     return {'*':'조사 원본을 읽지 못해 연결 상태를 확인할 수 없습니다.'};
   }
@@ -30,10 +36,11 @@ Map<String,String> _readLinkWarnings(SharedPreferences prefs,String project,
 
 class ElectricalWorkPage extends StatefulWidget {
   const ElectricalWorkPage({super.key,required this.projectId,required this.projectTitle,
-    this.focusWorkId});
+    this.focusWorkId,this.embedded=false});
   final String projectId,projectTitle;
   /// Display this linked record first and expanded without changing stored order.
   final String? focusWorkId;
+  final bool embedded;
   @override
   State<ElectricalWorkPage> createState()=>_ElectricalWorkPageState();
 }
@@ -642,8 +649,9 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
 
   @override
   Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('전동기·케이블·배관/트레이 내역')),
+    appBar:widget.embedded?null:AppBar(title:const Text('전동기·케이블·배관/트레이 내역')),
     floatingActionButton:_loaded&&!_locked?FloatingActionButton.extended(
+      heroTag:'electrical-work-add',
       onPressed:()=>_editDetails(),icon:const Icon(Icons.add),label:const Text('시공공종 추가')):null,
     body:SafeArea(top:false,minimum:const EdgeInsets.only(bottom:72),child:ListView(padding:const EdgeInsets.fromLTRB(16,16,16,96),children:[
       Text(widget.projectTitle,style:Theme.of(context).textTheme.titleLarge),
@@ -659,6 +667,9 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
       ),
       const SizedBox(height:12),
       if(!_loaded)const Center(child:CircularProgressIndicator()),
+      if(_linkWarnings['*unlinked']!=null) Padding(
+        padding:const EdgeInsets.only(bottom:8),
+        child:Text(_linkWarnings['*unlinked']!,style:const TextStyle(color:Colors.deepOrange))),
       if(_linkWarnings['*']!=null)Text(_linkWarnings['*']!,
         style:const TextStyle(color:Colors.deepOrange)),
       if(_locked)const Card(child:ListTile(title:Text('데이터 잠금'),
@@ -672,7 +683,7 @@ class _ElectricalWorkPageState extends State<ElectricalWorkPage> {
       ])Builder(builder:(ctx){
         final result=calculateWorkEstimate(work);
         return Card(child:ExpansionTile(
-          key:PageStorageKey('electrical-work-${work.id}'),
+          key:PageStorageKey('electrical-work-${work.id}-focus-${work.id==widget.focusWorkId}'),
           initiallyExpanded:work.id==widget.focusWorkId,
           title:Text('${work.name} · ${workKinds[work.kindId]??work.kindId}'),
           subtitle:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -813,7 +824,7 @@ class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedE
         disciplineTitle:'전기공사',
         meta:widget.projectMeta??ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
         lines:previewLines,
-        warnings:linkWarnings.entries.map((e)=>e.key=='*'?e.value:
+        warnings:linkWarnings.entries.map((e)=>e.key.startsWith('*')?e.value:
           '${works.firstWhere((w)=>w.id==e.key).name}: ${e.value}').toList(),
         onExportExcel:_export,
       ),
@@ -853,16 +864,9 @@ class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedE
         projectId:widget.projectId,projectTitle:widget.projectTitle,
         panels:panels,works:works,meta:widget.projectMeta,linkWarnings:linkWarnings);
       if(!mounted)return;
-      final shouldSave=await showDialog<bool>(context:context,
-        builder:(ctx)=>AlertDialog(title:const Text('전기 통합 Excel 생성'),
-          content:Text('배전반 ${panels.length}건 + 기타 전기공종 ${works.length}건. '
-            '검토용 10시트가 생성되었습니다. 미확정 금액은 공란입니다. 저장하시겠습니까?'),
-          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('나중에')),
-            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('저장 위치 선택'))]));
-      if(shouldSave==true){
-        final ok=await ElectricalIntegratedExcel.saveCopy(output);
-        _toast(ok?'전기 통합 검토용 Excel을 저장했습니다.':'사용자가 저장을 취소했습니다.');
-      }else{_toast('내부 저장소에 검토용 내역서가 생성되었습니다.');}
+      await showGeneratedExcelActions(context, path: output.path,
+        title: '전기 통합 내역서',
+        saveCopy: () => ElectricalIntegratedExcel.saveCopy(output));
     }catch(e){_toast('내역서 생성 실패(기존 조사자료는 유지): $e');}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -875,6 +879,6 @@ class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedE
     FilledButton.icon(
       onPressed:busy?null:_export,
       icon:const Icon(Icons.table_view),
-      label:Text(busy?'생성 중…':'전기 Excel 10시트 출력')),
+      label:Text(busy?'생성 중…':'Excel 출력')),
   ]);
 }

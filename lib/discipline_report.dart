@@ -1,12 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-
-import 'android_file_opener.dart';
+import 'document_file_actions.dart';
 import 'krc_excel_standard.dart';
 
 class DisciplineReportRow {
@@ -19,17 +15,17 @@ class DisciplineReportRow {
     required this.actionPlan,
     this.memo = '',
   });
-
-  final String indexLabel;
-  final String facility;
-  final String location;
-  final String spec;
-  final String condition;
-  final String actionPlan;
-  final String memo;
+  final String indexLabel,
+      facility,
+      location,
+      spec,
+      condition,
+      actionPlan,
+      memo;
 }
 
-/// 전 공종(기계 · 전기 · 건축 · 기타) 공통 개별 출장복명서 양식 미리보기 · 저장 · 이메일 화면
+/// This is a content summary, not a simulated HWPX layout. Opening or sharing
+/// always generates the actual, existing HWPX form supplied by the caller.
 class DisciplineReportPage extends StatefulWidget {
   const DisciplineReportPage({
     super.key,
@@ -37,17 +33,15 @@ class DisciplineReportPage extends StatefulWidget {
     required this.projectId,
     required this.projectTitle,
     required this.rows,
+    required this.onExportCustomFile,
     this.meta,
-    this.onExportCustomFile,
+    this.formNotice,
   });
-
-  final String disciplineTitle;
-  final String projectId;
-  final String projectTitle;
+  final String disciplineTitle, projectId, projectTitle;
   final List<DisciplineReportRow> rows;
   final ExcelProjectMeta? meta;
-  final Future<String?> Function()? onExportCustomFile;
-
+  final String? formNotice;
+  final Future<String?> Function() onExportCustomFile;
   @override
   State<DisciplineReportPage> createState() => _DisciplineReportPageState();
 }
@@ -55,102 +49,66 @@ class DisciplineReportPage extends StatefulWidget {
 class _DisciplineReportPageState extends State<DisciplineReportPage> {
   bool _busy = false;
 
-  String _buildPlainReportText() {
+  String _summary() {
     final m = widget.meta;
-    final dateText = DateFormat('yyyy. MM. dd.')
-        .format(m?.tripDate ?? DateTime.now());
-    final buf = StringBuffer()
-      ..writeln('[출 장 복 명 서 — ${widget.disciplineTitle}]')
-      ..writeln('1. 출장명: ${widget.projectTitle}')
-      ..writeln('2. 출장일자: $dateText')
-      ..writeln('3. 지역/위치: ${m?.area.isNotEmpty == true ? m!.area : '미입력'}')
-      ..writeln('4. 출장목적: ${m?.purpose.isNotEmpty == true ? m!.purpose : '현장조사 및 보수계획 수립'}')
-      ..writeln('5. 보고자: ${m?.reporter.isNotEmpty == true ? m!.reporter : '담당자'} (${m?.branchName.isNotEmpty == true ? '${m!.branchName}지사' : '한국농어촌공사'})')
-      ..writeln('')
-      ..writeln('[조사 내역 (${widget.rows.length}건)]');
-    for (var i = 0; i < widget.rows.length; i++) {
-      final r = widget.rows[i];
-      buf.writeln(
-        '${i + 1}. [${r.indexLabel}] ${r.facility} (${r.location}) | 규격: ${r.spec} | 상태: ${r.condition} | 조치: ${r.actionPlan}${r.memo.isEmpty ? '' : ' | 메모: ${r.memo}'}',
-      );
-    }
-    return buf.toString();
+    final date = DateFormat(
+      'yyyy. MM. dd.',
+    ).format(m?.tripDate ?? DateTime.now());
+    return [
+      '출장복명서 · ${widget.disciplineTitle}',
+      '출장명: ${widget.projectTitle}',
+      '출장일자: $date',
+      '지역/위치: ${m?.area ?? ''}',
+      '출장목적: ${m?.purpose ?? ''}',
+      '보고자: ${m?.reporter ?? ''}',
+      '',
+      for (final r in widget.rows)
+        '[${r.indexLabel}] ${r.facility} · ${r.location} · ${r.spec} · ${r.condition} · ${r.actionPlan}${r.memo.isEmpty ? '' : ' · ${r.memo}'}',
+    ].join('\n');
   }
 
-  Future<File> _saveTextFile() async {
-    final dir = Directory(
-      p.join((await getApplicationDocumentsDirectory()).path, 'generated_reports'),
-    );
-    await dir.create(recursive: true);
-    final safeTitle =
-        widget.projectTitle.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    final safeDisc =
-        widget.disciplineTitle.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-    final file = File(
-      p.join(dir.path, '${safeTitle}_${safeDisc}_출장복명서_$stamp.txt'),
-    );
-    await file.writeAsString(_buildPlainReportText(), flush: true);
-    return file;
-  }
-
-  Future<void> _saveAndOpen() async {
-    if (_busy) return;
+  Future<void> _generate({required bool email, bool save = false}) async {
+    if (_busy || widget.rows.isEmpty) return;
     setState(() => _busy = true);
     try {
-      String path;
-      if (widget.onExportCustomFile != null) {
-        final custom = await widget.onExportCustomFile!();
-        if (custom == null) return;
-        path = custom;
-      } else {
-        final file = await _saveTextFile();
-        path = file.path;
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('복명서를 저장했습니다: ${p.basename(path)}')),
-      );
-      final error = await AndroidFileOpener.openWithChooser(
-        path: path,
-        mimeType: path.endsWith('.hwpx') ? 'application/hwp+zip' : 'text/plain',
-        title: '${widget.disciplineTitle} 복명서 열기',
-      );
-      if (mounted && error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('복명서 저장 실패: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _sendEmail() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final path = widget.onExportCustomFile != null
-          ? await widget.onExportCustomFile!()
-          : (await _saveTextFile()).path;
+      final path = await widget.onExportCustomFile();
       if (!mounted || path == null) return;
-      final error = await AndroidFileOpener.shareAttachments(
-        title: '출장복명서 이메일 전송',
-        paths: [path],
-        subject: '[출장복명서] ${widget.projectTitle} (${widget.disciplineTitle})',
-        text: '${widget.projectTitle} ${widget.disciplineTitle} 현장조사 출장복명서를 송부합니다.',
-      );
+      if (!path.toLowerCase().endsWith('.hwpx')) {
+        throw StateError('HWPX 원본을 생성하지 못했습니다.');
+      }
+      if (save) {
+        final saved = await DocumentFileActions.save(
+          path,
+          DocumentFileActions.hwpxMime,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(saved ? 'HWPX를 저장했습니다.' : '저장이 취소되었습니다.')),
+          );
+        }
+        return;
+      }
+      final error = email
+          ? await DocumentFileActions.share(
+              path,
+              '${widget.projectTitle} ${widget.disciplineTitle} 출장복명서',
+            )
+          : await DocumentFileActions.open(path, DocumentFileActions.hwpxMime);
       if (mounted && error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error)));
+      } else if (mounted && !email) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('HWPX 생성: ${p.basename(path)}')));
       }
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일 전송 준비 실패: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('복명서 생성 실패(기존 자료 유지): $e')));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -159,24 +117,25 @@ class _DisciplineReportPageState extends State<DisciplineReportPage> {
   @override
   Widget build(BuildContext context) {
     final m = widget.meta;
-    final dateText = DateFormat('yyyy. MM. dd.')
-        .format(m?.tripDate ?? DateTime.now());
+    final date = DateFormat(
+      'yyyy. MM. dd.',
+    ).format(m?.tripDate ?? DateTime.now());
+    final enabled = !_busy && widget.rows.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.disciplineTitle} 복명서 미리보기'),
+        title: Text('${widget.disciplineTitle} 복명서'),
         actions: [
           IconButton(
-            tooltip: '본문 복사',
-            onPressed: () async {
-              await Clipboard.setData(
-                ClipboardData(text: _buildPlainReportText()),
-              );
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('복명서 내용을 클립보드에 복사했습니다.')),
-              );
-            },
+            tooltip: '내용 복사',
             icon: const Icon(Icons.copy_all_outlined),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: _summary()));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('복명서 내용을 복사했습니다.')),
+                );
+              }
+            },
           ),
         ],
       ),
@@ -187,177 +146,98 @@ class _DisciplineReportPageState extends State<DisciplineReportPage> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: Colors.black54),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '출 장 복 명 서',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineSmall
-                                        ?.copyWith(fontWeight: FontWeight.w800),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '분야: ${widget.disciplineTitle}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF244363),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Table(
-                              defaultColumnWidth: const FixedColumnWidth(46),
-                              border: TableBorder.all(color: Colors.black54),
-                              children: [
-                                const TableRow(
-                                  decoration:
-                                      BoxDecoration(color: Color(0xFFEFF3F6)),
-                                  children: [
-                                    Padding(
-                                      padding: EdgeInsets.all(4),
-                                      child: Text('담당',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(fontSize: 11)),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.all(4),
-                                      child: Text('부장',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(fontSize: 11)),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.all(4),
-                                      child: Text('지사장',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(fontSize: 11)),
-                                    ),
-                                  ],
-                                ),
-                                TableRow(
-                                  children: [
-                                    SizedBox(
-                                      height: 36,
-                                      child: Center(
-                                        child: Text(
-                                          m?.reporter ?? '',
-                                          style: const TextStyle(fontSize: 10),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 36),
-                                    const SizedBox(height: 36),
-                                  ],
-                                ),
-                              ],
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '출장복명서',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('아래는 내용 요약입니다. 실제 양식은 한글 원본 열기에서 확인하세요.'),
+                          if (widget.formNotice != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              widget.formNotice!,
+                              style: const TextStyle(color: Colors.deepOrange),
                             ),
                           ],
-                        ),
-                        const Divider(height: 20),
-                        _infoRow('1. 출 장 명', widget.projectTitle),
-                        _infoRow('2. 출장일자', dateText),
-                        _infoRow(
-                          '3. 위    치',
-                          m?.area.isNotEmpty == true ? m!.area : '현장조사 지역',
-                        ),
-                        _infoRow(
-                          '4. 출장목적',
-                          m?.purpose.isNotEmpty == true
-                              ? m!.purpose
-                              : '시설물 현장점검 및 보수계획 수립',
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '5. 조사 및 조치계획 (${widget.rows.length}건)',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 6),
-                        if (widget.rows.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Text('등록된 조사 항목이 없습니다.'),
-                          )
-                        else
-                          for (var i = 0; i < widget.rows.length; i++)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
-                                border: Border.all(color: Colors.black26),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${i + 1}. ${widget.rows[i].facility} (${widget.rows[i].indexLabel})',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '위치: ${widget.rows[i].location} · 규격: ${widget.rows[i].spec}',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  Text(
-                                    '상태: ${widget.rows[i].condition} · 조치: ${widget.rows[i].actionPlan}',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  if (widget.rows[i].memo.isNotEmpty)
-                                    Text(
-                                      '의견: ${widget.rows[i].memo}',
-                                      style: const TextStyle(
-                                          fontSize: 12, color: Colors.black54),
-                                    ),
-                                ],
-                              ),
-                            ),
-                      ],
+                          const Divider(height: 24),
+                          _infoRow('출장명', widget.projectTitle),
+                          _infoRow('출장일자', date),
+                          _infoRow(
+                            '지역·위치',
+                            m?.area.isNotEmpty == true ? m!.area : '미입력',
+                          ),
+                          _infoRow(
+                            '출장목적',
+                            m?.purpose.isNotEmpty == true ? m!.purpose : '미입력',
+                          ),
+                          _infoRow(
+                            '보고자',
+                            m?.reporter.isNotEmpty == true
+                                ? m!.reporter
+                                : '미입력',
+                          ),
+                        ],
+                      ),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '조사 및 조치계획 (${widget.rows.length}건)',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  if (widget.rows.isEmpty) const Text('등록된 조사 항목이 없습니다.'),
+                  for (final r in widget.rows)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${r.indexLabel} · ${r.facility}',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text('위치: ${r.location}'),
+                            Text('규격: ${r.spec}'),
+                            Text('상태: ${r.condition} · 조치: ${r.actionPlan}'),
+                            if (r.memo.isNotEmpty) Text('의견: ${r.memo}'),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Row(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : _saveAndOpen,
-                      icon: const Icon(Icons.save_alt),
-                      label: Text(
-                        widget.onExportCustomFile != null
-                            ? '복명서 저장 (.hwpx)'
-                            : '복명서 저장·열기',
-                      ),
-                    ),
+                  FilledButton.icon(
+                    onPressed: enabled ? () => _generate(email: false) : null,
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('한글 원본 열기'),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _busy ? null : _sendEmail,
-                      icon: const Icon(Icons.email_outlined),
-                      label: const Text('이메일 보내기'),
-                    ),
+                  OutlinedButton.icon(
+                    onPressed: enabled ? () => _generate(email: true) : null,
+                    icon: const Icon(Icons.email_outlined),
+                    label: const Text('이메일 보내기'),
+                  ),
+                  TextButton.icon(
+                    onPressed: enabled
+                        ? () => _generate(email: false, save: true)
+                        : null,
+                    icon: const Icon(Icons.save_alt_outlined),
+                    label: const Text('다른 위치에 저장'),
                   ),
                 ],
               ),
@@ -369,17 +249,19 @@ class _DisciplineReportPageState extends State<DisciplineReportPage> {
   }
 
   Widget _infoRow(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 82,
-              child: Text(label,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            Expanded(child: Text(value)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 82,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
         ),
-      );
+        Expanded(child: Text(value)),
+      ],
+    ),
+  );
 }

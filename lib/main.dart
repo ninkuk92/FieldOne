@@ -20,6 +20,10 @@ import 'package:xml/xml.dart';
 import 'cover_template_logo_asset.dart';
 import 'catalog_search_dialog.dart';
 import 'discipline_report.dart';
+import 'discipline_actions.dart';
+import 'document_file_actions.dart';
+import 'discipline_report_pages.dart';
+import 'electrical/electrical_estimate_hub.dart';
 import 'discipline_export_adapter.dart';
 import 'estimate_preview_page.dart';
 import 'krc_excel_standard.dart';
@@ -254,6 +258,116 @@ class Project {
         .map((item) => EstimateItem.fromJson(Map<String, dynamic>.from(item)))
         .toList(),
   );
+}
+
+bool isOtherMechanicalSite(SiteRecord site) =>
+    site.effectiveFacilityCategory == '기계준설' || site.effectiveFacilityCategory == '기타 시설';
+
+/// Split component prices exactly as the workbook does. Legacy lump-sum
+/// prices remain unclassified rather than being mistaken for material.
+List<EstimatePreviewLine> mechanicalPreviewLines(Iterable<EstimateItem> items) {
+  final lines = <EstimatePreviewLine>[];
+  for (final item in items) {
+    final isMaterial = item.category.contains('재료') || item.category.contains('자재');
+    // The direct-cost sheet treats a material-category lump sum as material,
+    // including quoted prices. Keep unpriced rows visible for review.
+    if (isMaterial) {
+      final price = item.materialUnitPrice > 0
+          ? item.materialUnitPrice : item.effectiveUnitPrice;
+      lines.add(EstimatePreviewLine(name: item.name, spec: item.spec,
+        unit: item.unit, quantity: item.quantity, unitPrice: price > 0 ? price : null,
+        categoryLabel: '재료비', amount: price > 0 ? item.quantity * price : null,
+        status: price > 0 ? '산출 가능' : '견적 필요'));
+      continue;
+    }
+    final components = <(String, double)>[
+      ('재료비', item.materialUnitPrice),
+      ('노무비', item.laborUnitPrice),
+      ('경비', item.expenseUnitPrice),
+    ];
+    final classified = components.fold<double>(0, (sum, c) => sum + c.$2);
+    final values = <(String, double)>[
+      for (final c in components) if (c.$2 != 0) c,
+      if (item.effectiveUnitPrice > classified)
+        ('미분류', item.effectiveUnitPrice - classified),
+    ];
+    for (final c in values) {
+      lines.add(EstimatePreviewLine(name: item.name, spec: item.spec, unit: item.unit,
+        quantity: item.quantity, unitPrice: c.$2, categoryLabel: c.$1,
+        amount: item.quantity * c.$2, status: '산출 가능'));
+    }
+    if (values.isEmpty) {
+      lines.add(EstimatePreviewLine(name: item.name, spec: item.spec,
+        unit: item.unit, quantity: item.quantity, unitPrice: null,
+        categoryLabel: '미분류', amount: null, status: '견적 필요'));
+    }
+  }
+  return lines;
+}
+
+bool needsMechanicalEstimateReview(Project project) =>
+  project.estimateItems.isNotEmpty &&
+  (!project.estimateInitialized ||
+    project.estimateEngineVersion < EstimateService.currentEngineVersion);
+
+enum _EstimateReviewChoice { current, regenerate }
+
+Future<bool> reviewMechanicalEstimate(BuildContext context, Project project,
+    Future<void> Function() onChanged) async {
+  if (!needsMechanicalEstimateReview(project)) return true;
+  final choice = await showDialog<_EstimateReviewChoice>(context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('조사 변경 후 내역 확인'),
+      content: const Text('현재 내역이 최신 조사 기준인지 확인하세요. 재산출하면 현재 내역은 이력에 보관됩니다.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+        TextButton(onPressed: () => Navigator.pop(ctx, _EstimateReviewChoice.current),
+          child: const Text('현재 내역 사용')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, _EstimateReviewChoice.regenerate),
+          child: const Text('다시 산출')),
+      ],
+    ));
+  if (choice == null) return false;
+  if (choice == _EstimateReviewChoice.regenerate) {
+    final catalog = await PriceCatalogRepository.instance.load();
+    // Even a legacy collection with an unset flag must be archived first.
+    project.estimateInitialized = true;
+    EstimateService.resetFromSitesWithCatalog(project, catalog);
+    await onChanged();
+  } else if (!project.estimateInitialized) {
+    project.estimateInitialized = true;
+    await onChanged();
+  }
+  return true;
+}
+
+/// Create a report view without altering the saved project or sites.
+Project reportProjectForSites(Project source, List<SiteRecord> sites) => Project(
+  id: source.id, title: source.title, tripDate: source.tripDate,
+  purpose: source.purpose, area: source.area, reporter: source.reporter,
+  department: source.department, summary: source.summary,
+  estimateCoverTitle: source.estimateCoverTitle,
+  reportTemplateId: source.reportTemplateId == 'R03' && sites.length < 2
+    ? 'R02' : source.reportTemplateId,
+  approvalRole1: source.approvalRole1, approvalRole2: source.approvalRole2,
+  approvalRole3: source.approvalRole3,
+  approvalRole2Delegated: source.approvalRole2Delegated,
+  cooperatorEnabled: source.cooperatorEnabled, cooperatorName: source.cooperatorName,
+  sites: List<SiteRecord>.of(sites),
+);
+
+Future<String> exportMechanicalReport(Project source, List<SiteRecord> sites) async {
+  final report = reportProjectForSites(source, sites);
+  final bytes = await HwpxExporter.build(report);
+  final folder = Directory(path_util.join(
+    (await getApplicationDocumentsDirectory()).path, 'generated_hwpx'));
+  await folder.create(recursive: true);
+  final safe = source.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+  final file = File(path_util.join(folder.path,
+    '${safe.isEmpty ? '출장복명서' : safe}_${report.reportTemplateId}_${DateTime.now().microsecondsSinceEpoch}.hwpx'));
+  await file.writeAsBytes(bytes, flush: true);
+  if (await file.length() != bytes.length) throw StateError('HWPX 저장 실패');
+  return file.path;
 }
 
 const int _maxPhotoSheetsPerSite = 30;
@@ -7799,6 +7913,17 @@ class ExcelExporter {
     for (var row = periodRow - 1; row <= periodRow + 2; row++) {
       sheet.setRowHeight(row, 26.25);
     }
+    if (project is DisciplineExportProject && project.warnings.isNotEmpty) {
+      var row = periodRow + 5;
+      _mergedTitle(sheet, 'A$row', 'G$row', '검토 필요 사항', overviewSectionStyle);
+      for (final warning in project.warnings.toSet()) {
+        row++;
+        sheet.merge(xls.CellIndex.indexByString('A$row'),
+          xls.CellIndex.indexByString('G$row'));
+        _text(sheet, 'A$row', warning, textStyle);
+        sheet.setRowHeight(row - 1, 36);
+      }
+    }
   }
 
   static String _estimateOverviewSpecification(SiteRecord site) {
@@ -8512,15 +8637,15 @@ class ExcelExporter {
     final unitCostRow = unitCostRows[item.id];
     final siteUnitCostRow = unitCostRows[_unitCostSiteKey(item)];
     final comparisonRow = comparisonRows[item.id];
-    if (_normalizedDirectCategory(item.category) == '재료비' &&
-        comparisonRow != null) {
-      _formula(sheet, 'H$row', "'단가대비'!K$comparisonRow", moneyStyle);
-      _formula(sheet, 'L$row', "'단가대비'!K$comparisonRow", moneyStyle);
-    } else if (quoteRow != null) {
+    if (quoteRow != null) {
       _formula(sheet, 'H$row', "'견적서'!H$quoteRow", moneyStyle);
       if (_normalizedDirectCategory(item.category) == '재료비') {
         _formula(sheet, 'L$row', "'견적서'!H$quoteRow", moneyStyle);
       }
+    } else if (_normalizedDirectCategory(item.category) == '재료비' &&
+        comparisonRow != null) {
+      _formula(sheet, 'H$row', "'단가대비'!K$comparisonRow", moneyStyle);
+      _formula(sheet, 'L$row', "'단가대비'!K$comparisonRow", moneyStyle);
     } else if (_normalizedDirectCategory(item.category) == '운반비') {
       final freightRow = _freightSheetRow(item.spec);
       _formula(sheet, 'H$row', "'운임'!C$freightRow", moneyStyle);
@@ -10106,13 +10231,12 @@ class _ProjectPageState extends State<ProjectPage> {
   Future<void> _openSurveySection(String section) async {
     await Navigator.push<void>(context,MaterialPageRoute<void>(builder:(_)=>
       ProjectPage(project:widget.project,onChanged:widget.onChanged,
-        surveyOnly:true,autoStartNewSurvey:true,initialSiteSection:section)));
+        surveyOnly:true,autoStartNewSurvey:false,initialSiteSection:section)));
     if(mounted)setState(() {});
   }
 
   bool _belongsToSelectedSection(SiteRecord site) {
-    final category = site.effectiveFacilityCategory;
-    final isOther = category == '기계준설' || category == '기타 시설';
+    final isOther = isOtherMechanicalSite(site);
     return _activeSiteSection == 'other' ? isOther : !isOther;
   }
 
@@ -10290,6 +10414,98 @@ class _ProjectPageState extends State<ProjectPage> {
     return title;
   }
 
+  ExcelProjectMeta _documentMeta() {
+    final p = widget.project;
+    return ExcelProjectMeta(projectId: p.id, projectTitle: p.title,
+      coverTitle: p.estimateCoverTitle, area: p.area, purpose: p.purpose,
+      reporter: p.reporter, branchName: p.branchName, tripDate: p.tripDate,
+      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
+      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
+      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName);
+  }
+
+  void _openMechanicalReport(List<SiteRecord> sites, String title) {
+    if (sites.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('먼저 조사 위치를 등록하세요.')));
+      return;
+    }
+    final p = widget.project;
+    Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) =>
+      DisciplineReportPage(disciplineTitle: title, projectId: p.id,
+        projectTitle: p.title, meta: _documentMeta(),
+        formNotice: p.reportTemplateId == 'R03' && sites.length < 2
+          ? 'R03은 2건 이상이 필요해 선택한 1건은 R02 양식으로 출력합니다.' : null,
+        rows: [
+          for (final s in sites) DisciplineReportRow(
+            indexLabel: s.locationNo, facility: s.facilityName.trim().isEmpty
+              ? s.effectiveEquipmentItem : s.facilityName,
+            location: s.address, spec: s.reportSpecification,
+            condition: s.reportInspectionResult, actionPlan: s.actionPlan,
+            memo: s.repairOpinion),
+        ],
+        onExportCustomFile: () => exportMechanicalReport(p, sites),
+      )));
+  }
+
+  Future<void> _openFieldReport(FieldDiscipline discipline) async {
+    final p = widget.project;
+    if (discipline == FieldDiscipline.mechanical) {
+      _openMechanicalReport(p.sites.where((s) => !isOtherMechanicalSite(s)).toList(), '기계설비');
+      return;
+    }
+    try {
+      final page = discipline == FieldDiscipline.electrical
+        ? await loadElectricalReportPage(_documentMeta())
+        : await loadBuildingReportPage(_documentMeta());
+      if (!mounted) return;
+      if (page == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${discipline.label} 조사를 먼저 등록하세요.')));
+        return;
+      }
+      await Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) => page));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('기존 조사자료를 읽지 못했습니다. 원본은 변경하지 않았습니다: $e')));
+      }
+    }
+  }
+
+  void _previewMechanicalEstimate() {
+    final p = widget.project;
+    if (p.estimateItems.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('먼저 기계 내역을 편집하세요.')));
+      return;
+    }
+    final lines = mechanicalPreviewLines(EstimateService.ordered(p));
+    Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) =>
+      EstimatePreviewPage(disciplineTitle: '기계공사', meta: _documentMeta(),
+        lines: lines, onExportExcel: exportExcel, warnings: [
+          if (needsMechanicalEstimateReview(p)) '조사 변경 후 현재 내역이 최신인지 확인하세요.',
+        ])));
+  }
+
+  void _openFieldEstimate(FieldDiscipline discipline) {
+    final p = widget.project;
+    Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) =>
+      switch (discipline) {
+        FieldDiscipline.mechanical => DisciplineEstimateActionsPage(
+          title: '기계 내역서', onEdit: _openAutoEstimate,
+          onPreview: _previewMechanicalEstimate, onExport: exportExcel,
+          description: p.sites.any(isOtherMechanicalSite)
+            ? '기계·준설 공통 내역입니다. 편집 후 미리보기 또는 Excel 출력을 선택하세요.'
+            : '내역 편집 후 미리보기 또는 Excel 출력을 선택하세요.'),
+        FieldDiscipline.electrical => ElectricalEstimateHubPage(
+          projectId: p.id, projectTitle: p.title, projectMeta: _documentMeta()),
+        FieldDiscipline.building => BuildingSurveyPage(
+          projectId: p.id, projectTitle: p.title, projectMeta: _documentMeta(),
+          documentsOnly: true),
+      }));
+  }
+
   Future<void> _openAutoEstimate() async {
     final hasCurrent = widget.project.estimateInitialized &&
         widget.project.estimateItems.isNotEmpty;
@@ -10378,7 +10594,8 @@ class _ProjectPageState extends State<ProjectPage> {
       widget.project
         ..estimateCoverTitle = selected.title
         ..estimateInitialized = true
-        ..estimateEngineVersion = EstimateService.currentEngineVersion
+        // Historical snapshots are not fresh calculations for today’s survey.
+        ..estimateEngineVersion = 0
         ..estimateCreatedAt = selected.createdAt;
       widget.project.estimateItems
         ..clear()
@@ -10527,37 +10744,6 @@ class _ProjectPageState extends State<ProjectPage> {
     }
   }
 
-  /// 이미 생성한 문서를 다시 이메일로 보낸다. 재생성/다운로드 여부와 무관하다.
-  Future<void> _emailSavedDocuments() async {
-    try {
-      final docs = await getApplicationDocumentsDirectory();
-      final paths = <String>[];
-      final hwpx = File(path_util.join(docs.path, 'generated_hwpx',
-          HwpxExporter.fileName(widget.project)));
-      final xlsx = File(path_util.join(docs.path, 'generated_xlsx',
-          ExcelExporter.fileName(widget.project)));
-      if (await hwpx.exists() && await hwpx.length() > 0) paths.add(hwpx.path);
-      if (await xlsx.exists() && await xlsx.length() > 0) paths.add(xlsx.path);
-      if (paths.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('저장된 첨부파일이 없습니다. 복명서·Excel을 먼저 생성하세요.')),
-          );
-        }
-        return;
-      }
-      await _shareFilesAsEmail(paths,
-        '${widget.project.title} 현장조사 자료',
-        '출장복명서 및 공사내역서 파일을 첨부합니다.');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('이메일 앱 연결 실패: $e')),
-        );
-      }
-    }
-  }
-
   Future<void> _shareFilesAsEmail(List<String> paths, String subject, String body) async {
     if (Platform.isAndroid) {
       final error = await AndroidFileOpener.shareAttachments(
@@ -10590,6 +10776,9 @@ class _ProjectPageState extends State<ProjectPage> {
 
   Future<void> exportExcel() async {
     try {
+      if (!await reviewMechanicalEstimate(context, widget.project, widget.onChanged) || !mounted) {
+      return;
+    }
       if (!widget.project.estimateInitialized ||
           widget.project.estimateItems.isEmpty) {
         final catalog = await PriceCatalogRepository.instance.load();
@@ -10604,90 +10793,16 @@ class _ProjectPageState extends State<ProjectPage> {
         );
         return;
       }
-      final generated = await ExcelExporter.createAndSave(widget.project);
+      final generated = await ExcelExporter.createLocal(widget.project);
       if (!mounted) return;
-      final action = await showDialog<_GeneratedFileAction>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('내역서 생성 완료'),
-          content: Text(
-            '${generated.fileName}\n\n'
-            '설치된 앱을 직접 선택해 열거나 이메일·메신저로 보낼 수 있습니다.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('닫기'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.pop(
-                dialogContext,
-                _GeneratedFileAction.share,
-              ),
-              icon: const Icon(Icons.share_outlined),
-              label: const Text('이메일·공유'),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(
-                dialogContext,
-                _GeneratedFileAction.open,
-              ),
-              icon: const Icon(Icons.apps_outlined),
-              label: const Text('다른 앱으로 열기'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || action == null) return;
-      switch (action) {
-        case _GeneratedFileAction.open:
-          await _openGeneratedExcel(generated);
-        case _GeneratedFileAction.share:
-          await _shareGeneratedExcel(generated);
-      }
+      await showGeneratedExcelActions(context, path: generated.path,
+        title: '기계 내역서',
+        saveCopy: () => DocumentFileActions.save(generated.path, DocumentFileActions.excelMime));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('엑셀 내역서 생성 실패: $error')),
       );
-    }
-  }
-
-  Future<void> _openGeneratedExcel(GeneratedExcelFile generated) async {
-    try {
-      final chooserError = await AndroidFileOpener.openWithChooser(
-        path: generated.path,
-        mimeType: ExcelExporter.mimeType,
-        title: '내역서를 열 앱 선택',
-      );
-      if (chooserError == null) return;
-      final fallback = await OpenFilex.open(
-        generated.path,
-        type: ExcelExporter.mimeType,
-      );
-      if (!mounted || fallback.type == ResultType.done) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(chooserError)),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('내역서 열기 실패: $error')),
-      );
-    }
-  }
-
-  Future<void> _shareGeneratedExcel(GeneratedExcelFile generated) async {
-    try {
-      await _shareFilesAsEmail([generated.path],
-        '${widget.project.title} 공사내역서', '공사내역서 Excel 파일을 첨부합니다.');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('이메일 연결 실패: $e')),
-        );
-      }
     }
   }
 
@@ -10981,48 +11096,8 @@ class _ProjectPageState extends State<ProjectPage> {
                       runSpacing: 6,
                       children: [
                         FilledButton.tonalIcon(
-                          onPressed: () {
-                            final rows = <DisciplineReportRow>[
-                              for (final s in group)
-                                DisciplineReportRow(
-                                  indexLabel: s.locationNo,
-                                  facility: s.facilityName.trim().isEmpty
-                                      ? s.effectiveEquipmentItem
-                                      : s.facilityName,
-                                  location: s.address,
-                                  spec: s.reportSpecification,
-                                  condition: s.reportInspectionResult,
-                                  actionPlan: s.actionPlan,
-                                  memo: s.repairOpinion,
-                                ),
-                            ];
-                            Navigator.push<void>(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => DisciplineReportPage(
-                                  disciplineTitle: _activeSiteSection == 'other'
-                                      ? '준설·구조물'
-                                      : '기계설비',
-                                  projectId: p.id,
-                                  projectTitle: p.title,
-                                  meta: ExcelProjectMeta(
-                                    projectId: p.id,
-                                    projectTitle: p.title,
-                                    coverTitle: p.estimateCoverTitle,
-                                    area: p.area,
-                                    purpose: p.purpose,
-                                    reporter: p.reporter,
-                                    branchName: p.branchName,
-                                    tripDate: p.tripDate,
-                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
-                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
-                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
-                                  ),
-                                  rows: rows,
-                                ),
-                              ),
-                            );
-                          },
+                          onPressed: () => _openMechanicalReport(group,
+                            _activeSiteSection == 'other' ? '준설·구조물' : '기계설비'),
                           icon: const Icon(Icons.description_outlined),
                           label: const Text('이 조사 복명서 만들기'),
                         ),
@@ -11039,95 +11114,17 @@ class _ProjectPageState extends State<ProjectPage> {
             );
           }),
           const SizedBox(height: 16),
-          Card(
-            color: const Color(0xFFF6F9FC),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '복명서 및 내역서 만들기',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '입력된 내역 ${p.estimateItems.length}건 · 직접공사비 합계 '
-                    '${NumberFormat('#,##0', 'ko_KR').format(p.estimateItems.fold<double>(0, (sum, e) => sum + e.amount))}원',
-                    style: const TextStyle(fontSize: 12, color: Colors.black87),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          final rows = <DisciplineReportRow>[
-                            for (final s in p.sites)
-                              DisciplineReportRow(
-                                indexLabel: s.locationNo,
-                                facility: s.facilityName.trim().isEmpty
-                                    ? s.effectiveEquipmentItem
-                                    : s.facilityName,
-                                location: s.address,
-                                spec: s.reportSpecification,
-                                condition: s.reportInspectionResult,
-                                actionPlan: s.actionPlan,
-                                memo: s.repairOpinion,
-                              ),
-                          ];
-                          Navigator.push<void>(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => DisciplineReportPage(
-                                disciplineTitle: _activeSiteSection == 'other'
-                                    ? '준설·구조물'
-                                    : '기계설비',
-                                projectId: p.id,
-                                projectTitle: p.title,
-                                meta: ExcelProjectMeta(
-                                  projectId: p.id,
-                                  projectTitle: p.title,
-                                  coverTitle: p.estimateCoverTitle,
-                                  area: p.area,
-                                  purpose: p.purpose,
-                                  reporter: p.reporter,
-                                  branchName: p.branchName,
-                                  tripDate: p.tripDate,
-                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
-                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
-                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
-                                ),
-                                rows: rows,
-                              ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.description_outlined),
-                        label: const Text('복명서 만들기'),
-                      ),
-                      FilledButton.tonalIcon(
-                        onPressed: exportHwpx,
-                        icon: const Icon(Icons.download),
-                        label: Text('HWPX 저장 (${p.reportTemplateId})'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _openAutoEstimate,
-                        icon: const Icon(Icons.receipt_long),
-                        label: const Text('내역서 만들기 · 편집'),
-                      ),
-                      FilledButton.icon(
-                        onPressed: exportExcel,
-                        icon: const Icon(Icons.table_view),
-                        label: const Text('Excel 출력'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: () => _openMechanicalReport(p.sites.where(_belongsToSelectedSection).toList(),
+                _activeSiteSection == 'other' ? '준설·구조물' : '기계설비'),
+              icon: const Icon(Icons.description_outlined),
+              label: const Text('복명서·이메일')),
+            FilledButton.tonalIcon(
+              onPressed: () => _openFieldEstimate(FieldDiscipline.mechanical),
+              icon: const Icon(Icons.table_view_outlined),
+              label: const Text('내역서·Excel')),
+          ]),
     ];
   }
 
@@ -11272,197 +11269,17 @@ class _ProjectPageState extends State<ProjectPage> {
           if (widget.surveyOnly) ..._surveySectionWidgets(),
           if (!widget.surveyOnly) ...[
           const SizedBox(height: 16),
-          Card(
-            color: const Color(0xFFF6F9FC),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('출장복명서 및 내역서 작업', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  const Text(
-                    '① 조사 입력 → ② 개별 복명서 미리보기·저장·이메일 → ③ 내역서 편집·미리보기·Excel',
-                    style: TextStyle(fontSize: 12, color: Colors.black54),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 6, children: [
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        final rows = <DisciplineReportRow>[
-                          for (final s in p.sites)
-                            DisciplineReportRow(
-                              indexLabel: s.locationNo,
-                              facility: s.facilityName.trim().isEmpty
-                                  ? s.effectiveEquipmentItem
-                                  : s.facilityName,
-                              location: s.address,
-                              spec: s.reportSpecification,
-                              condition: s.reportInspectionResult,
-                              actionPlan: s.actionPlan,
-                              memo: s.repairOpinion,
-                            ),
-                        ];
-                        Navigator.push<void>(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => DisciplineReportPage(
-                              disciplineTitle: '기계·기타 통합',
-                              projectId: p.id,
-                              projectTitle: p.title,
-                              meta: ExcelProjectMeta(
-                                projectId: p.id,
-                                projectTitle: p.title,
-                                coverTitle: p.estimateCoverTitle,
-                                area: p.area,
-                                purpose: p.purpose,
-                                reporter: p.reporter,
-                                branchName: p.branchName,
-                                tripDate: p.tripDate,
-                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
-                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
-                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
-                              ),
-                              rows: rows,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.description_outlined),
-                      label: const Text('복명서 미리보기'),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: exportHwpx,
-                      icon: const Icon(Icons.download),
-                      label: Text('HWPX 저장 (${p.reportTemplateId})'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _openAutoEstimate,
-                      icon: const Icon(Icons.receipt_long),
-                      label: const Text('기계 내역서·Excel'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.push<void>(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => ElectricalDraftPage(
-                            projectId: p.id,
-                            projectTitle: p.title,
-                            projectMeta: ExcelProjectMeta(
-                              projectId: p.id,
-                              projectTitle: p.title,
-                              coverTitle: p.estimateCoverTitle,
-                              area: p.area,
-                              purpose: p.purpose,
-                              reporter: p.reporter,
-                              branchName: p.branchName,
-                              tripDate: p.tripDate,
-                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
-                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
-                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
-                            ),
-                          ),
-                        ),
-                      ),
-                      icon: const Icon(Icons.electrical_services_outlined),
-                      label: const Text('전기 내역서·Excel'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.push<void>(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => BuildingSurveyPage(
-                            projectId: p.id,
-                            projectTitle: p.title,
-                            projectMeta: ExcelProjectMeta(
-                              projectId: p.id,
-                              projectTitle: p.title,
-                              coverTitle: p.estimateCoverTitle,
-                              area: p.area,
-                              purpose: p.purpose,
-                              reporter: p.reporter,
-                              branchName: p.branchName,
-                              tripDate: p.tripDate,
-                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
-                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
-                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
-                            ),
-                          ),
-                        ),
-                      ),
-                      icon: const Icon(Icons.apartment_outlined),
-                      label: const Text('건축 내역서·Excel'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        final lines = <EstimatePreviewLine>[
-                          for (final it in EstimateService.ordered(p))
-                            EstimatePreviewLine(
-                              name: it.name,
-                              spec: it.spec,
-                              unit: it.unit,
-                              quantity: it.quantity,
-                              unitPrice: it.effectiveUnitPrice,
-                              categoryLabel: it.category.contains('노무')
-                                  ? '노무비'
-                                  : (it.category.contains('경비') ||
-                                          it.category.contains('부대')
-                                      ? '경비'
-                                      : '재료비'),
-                              amount: it.amount,
-                              status: '산출 가능',
-                            ),
-                        ];
-                        Navigator.push<void>(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => EstimatePreviewPage(
-                              disciplineTitle: '기계공사',
-                              meta: ExcelProjectMeta(
-                                projectId: p.id,
-                                projectTitle: p.title,
-                                coverTitle: p.estimateCoverTitle,
-                                area: p.area,
-                                purpose: p.purpose,
-                                reporter: p.reporter,
-                                branchName: p.branchName,
-                                tripDate: p.tripDate,
-                      approvalRole1: p.approvalRole1, approvalRole2: p.approvalRole2,
-                      approvalRole3: p.approvalRole3, approvalRole2Delegated: p.approvalRole2Delegated,
-                      cooperatorEnabled: p.cooperatorEnabled, cooperatorName: p.cooperatorName,
-                              ),
-                              lines: lines,
-                              onExportExcel: exportExcel,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.preview_outlined),
-                      label: const Text('기계 내역서 미리보기'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: exportExcel,
-                      icon: const Icon(Icons.table_view),
-                      label: const Text('기계 Excel 출력'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _emailSavedDocuments,
-                      icon: const Icon(Icons.email_outlined),
-                      label: const Text('이메일 보내기'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.push<void>(context,
-                        MaterialPageRoute<void>(builder: (_) => ProjectReviewPage(
-                          projectId: p.id, projectTitle: p.title,
-                        ))),
-                      icon: const Icon(Icons.fact_check_outlined),
-                      label: const Text('통합 검토센터'),
-                    ),
-                  ]),
-                ],
-              ),
-            ),
+          DisciplineActionsCard(
+            onReport: _openFieldReport,
+            onEstimate: _openFieldEstimate,
           ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push<void>(context,
+                MaterialPageRoute<void>(builder: (_) => ProjectReviewPage(
+                  projectId: p.id, projectTitle: p.title))),
+              icon: const Icon(Icons.fact_check_outlined), label: const Text('통합 검토센터')),
+          ]),
           ],
           const SizedBox(height: 32),
         ],
@@ -11828,18 +11645,27 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
 
   Future<void> _initializeAutoEstimate() async {
     try {
-      final requiresBuild89EstimateMigration =
-          widget.project.estimateEngineVersion < EstimateService.currentEngineVersion &&
-          widget.project.sites.isNotEmpty;
+      // Never silently replace a saved/manual estimate when a survey changed.
+      if (widget.project.estimateItems.isNotEmpty) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (mounted && needsMechanicalEstimateReview(widget.project)) {
+          await reviewMechanicalEstimate(context, widget.project, widget.onChanged);
+        }
+        return;
+      }
       if (!widget.project.estimateInitialized ||
-          widget.project.estimateItems.isEmpty ||
-          requiresBuild89EstimateMigration) {
+          widget.project.estimateItems.isEmpty) {
         final catalog = await PriceCatalogRepository.instance.load();
         // BUILD90: 감속기 kg/ton 환산, 봉수·드레인 SS/STS 배관품 및 기존 운반·밸브 보정
         // 적산엔진 변경사항이 있으므로 이전 자동내역은 이력에 보관하고
         // BUILD90 엔진으로 한 번 재산출한다.
         EstimateService.resetFromSitesWithCatalog(widget.project, catalog);
         await widget.onChanged();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('내역을 불러오지 못했습니다. 기존 자료를 확인하세요: $e')));
       }
     } finally {
       if (mounted) setState(() => _calculating = false);
@@ -12202,6 +12028,16 @@ class _EstimateEditorPageState extends State<EstimateEditorPage> {
             : ListView(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
           children: [
+            if (needsMechanicalEstimateReview(widget.project))
+              Card(
+                color: const Color(0xFFFFF3E0),
+                child: ListTile(
+                  leading: const Icon(Icons.warning_amber_outlined),
+                  title: const Text('조사 변경 후 내역 확인 필요'),
+                  subtitle: const Text('현재 내역은 보존됩니다. 재산출하면 이전 내역이 이력에 남습니다.'),
+                  trailing: TextButton(onPressed: _resetFromSites, child: const Text('재산출')),
+                ),
+              ),
             const Card(
               child: Padding(
                 padding: EdgeInsets.all(14),
@@ -15032,7 +14868,6 @@ Future<void> _addCostCategoryItemIntoProject({
     return;
   }
   project.estimateInitialized = true;
-  project.estimateEngineVersion = EstimateService.currentEngineVersion;
   final mat = mode == CatalogSearchMode.material
       ? (picked.material > 0 ? picked.material : picked.total)
       : picked.material;
@@ -15152,7 +14987,6 @@ Future<void> _addDirectCostItemIntoProject({
   final qty = double.tryParse(qtyCtrl.text.trim()) ?? 1;
   final price = double.tryParse(priceCtrl.text.trim()) ?? 0;
   project.estimateInitialized = true;
-  project.estimateEngineVersion = EstimateService.currentEngineVersion;
   project.estimateItems.add(
     EstimateItem(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -15296,7 +15130,6 @@ Future<void> _pickCatalogItemIntoProject({
   );
   if (picked == null || !context.mounted) return;
   project.estimateInitialized = true;
-  project.estimateEngineVersion = EstimateService.currentEngineVersion;
   project.estimateItems.add(
     EstimateItem(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -15428,7 +15261,6 @@ Future<void> _editSupplementaryItemInProject({
           ? parsedPrice
           : 0.0;
   project.estimateInitialized = true;
-  project.estimateEngineVersion = EstimateService.currentEngineVersion;
   if (existing != null) {
     existing.quantity = parsedQty;
     existing.unit = (result['unit'] ?? '').isEmpty ? defaultUnit : result['unit']!;

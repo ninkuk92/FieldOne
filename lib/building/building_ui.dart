@@ -12,8 +12,9 @@ import 'building_rules.dart';
 import 'building_cost.dart';
 import 'building_cost_input.dart';
 import '../catalog_search_dialog.dart';
-import '../discipline_report.dart';
-import '../discipline_export_adapter.dart';
+import '../discipline_report_pages.dart';
+import '../discipline_actions.dart';
+import '../document_file_actions.dart';
 import '../estimate_preview_page.dart';
 import '../krc_excel_standard.dart';
 import 'building_excel.dart';
@@ -24,9 +25,10 @@ import '../price_catalog.dart';
 /// records. This screen does not infer any certified costs or labor factors.
 class BuildingSurveyPage extends StatefulWidget {
   const BuildingSurveyPage({super.key,required this.projectId,
-    required this.projectTitle,this.projectMeta});
+    required this.projectTitle,this.projectMeta,this.documentsOnly=false});
   final String projectId,projectTitle;
   final ExcelProjectMeta? projectMeta;
+  final bool documentsOnly;
   @override
   State<BuildingSurveyPage> createState()=>_BuildingSurveyPageState();
 }
@@ -121,6 +123,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
           content:SizedBox(width:430,child:SingleChildScrollView(child:Column(
             mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
             children:[
+              const SizedBox(height:8),
               DropdownButtonFormField<String>(
                 key:ValueKey('building-kind-$kindId'),
                 initialValue:kindId,isExpanded:true,
@@ -133,14 +136,19 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                   direct=false;length.clear();width.clear();quantity.clear();
                   crackWidth.clear();deduction.text='0';
                 });}}),
+              const SizedBox(height:12),
               TextField(controller:surveyNo,decoration:const InputDecoration(
                 labelText:'조사번호 (예: 1, 2, 3)')),
+              const SizedBox(height:12),
               TextField(controller:facility,decoration:const InputDecoration(
-                labelText:'시설명 (예: ○○양수장 관리동)')),
+                labelText:'시설명',helperText:'예: ○○양수장 관리동')),
+              const SizedBox(height:12),
               TextField(controller:position,decoration:const InputDecoration(
-                labelText:'손상 위치 (예: 옥상 동측 3구간)')),
+                labelText:'손상 위치',helperText:'예: 옥상 동측 3구간')),
+              const SizedBox(height:12),
               TextField(controller:specification,decoration:const InputDecoration(
-                labelText:'실제 규격·재질 (예: 콘크리트 바닥 / 창호 1.2×1.5m)')),
+                labelText:'실제 규격·재질',helperText:'예: 콘크리트 바닥 / 창호 1.2×1.5m',helperMaxLines:2)),
+              const SizedBox(height:12),
               DropdownButtonFormField<String>(
                 key:ValueKey('building-defect-$kindId-$defect'),
                 initialValue:defect,isExpanded:true,
@@ -150,6 +158,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 onChanged:(v){if(v!=null){refresh((){
                   defect=v;method=buildingMethodsFor(kindId,defect).first;
                 });}}),
+              const SizedBox(height:12),
               DropdownButtonFormField<String>(
                 key:ValueKey('building-method-$kindId-$defect-$method'),
                 initialValue:method,isExpanded:true,
@@ -165,8 +174,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 padding:EdgeInsets.only(top:6,bottom:8),
                 child:Text('방화문·방화셔터: 인증 사양과 방화 성능, 법정 점검·연동 기준을 확인한 뒤 공법을 확정하세요. 임의 부속 교체 금지.',
                   style:TextStyle(fontSize:12,color:Colors.deepOrange))),
+              const SizedBox(height:12),
               Row(children:[
-                Expanded(child:DropdownButtonFormField<String>(initialValue:scope,
+                Expanded(child:DropdownButtonFormField<String>(initialValue:scope,isExpanded:true,
                   decoration:const InputDecoration(labelText:'보수 범위'),
                   items:buildingScopes.entries.map((e)=>DropdownMenuItem(
                     value:e.key,child:Text(e.value))).toList(),
@@ -178,28 +188,39 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                     value:e.key,child:Text(e.value,overflow:TextOverflow.ellipsis))).toList(),
                   onChanged:(v){if(v!=null)refresh(()=>operation=v);})),
               ]),
+              const SizedBox(height:12),
               _numberField(count,'동일 크기 반복 개소수 (정수)'),
+              const SizedBox(height:12),
               if(kind.measure!='each')SwitchListTile(contentPadding:EdgeInsets.zero,
                 title:const Text('직접 실측수량 사용'),
                 subtitle:const Text('불규칙 형상 / 치수식 대신 총합 수량 입력'),
                 value:direct,onChanged:(v)=>refresh(()=>direct=v)),
               if(direct)...[
                 _numberField(quantity,'실측 총합 수량 (${kind.unit}, 반복계산 없음)'),
+                const SizedBox(height:12),
                 TextField(controller:measureNote,decoration:const InputDecoration(
                   labelText:'직접 실측 산출근거 (필수)')),
               ] else ...[
                 if(kind.measure!='each')_numberField(length,'실측 길이 (m, 1개소 기준)'),
                 if(kind.measure=='area')...[
+                  const SizedBox(height:12),
                   _numberField(width,'실측 폭·높이 (m, 1개소 기준)'),
+                  const SizedBox(height:12),
                   _numberField(deduction,'개구부 공제면적 (㎡, 1개소 기준)'),
                 ],
+                const SizedBox(height:8),
                 Text('계산 단위: ${kind.measure=='area'?'(길이 × 폭 − 공제) × 개소수':kind.measure=='linear'?'길이 × 개소수':'개소수'}',
                   style:const TextStyle(fontSize:12)),
               ],
-              if(const ['crack_injection','crack_seal'].contains(kind.id))
+              if(const ['crack_injection','crack_seal'].contains(kind.id))...[
+                const SizedBox(height:12),
                 _numberField(crackWidth,'균열폭 (mm, 선택사항)'),
-              if(operation=='replace')
+              ],
+              if(operation=='replace')...[
+                const SizedBox(height:12),
                 _numberField(removal,'기존 철거 실측수량 (${kind.unit}, 별도 측정)'),
+              ],
+              const SizedBox(height:12),
               TextField(controller:memo,maxLines:2,
                 decoration:const InputDecoration(labelText:'현장사진 번호·손상상태·안전 메모')),
               const SizedBox(height:8),
@@ -390,7 +411,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     final value=await showDialog<BuildingCostInput>(context:context,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
         title:Text('$name · 단가 및 근거'),
-        content:SizedBox(width:420,child:SingleChildScrollView(child:Column(
+        content:SizedBox(width:420,child:SingleChildScrollView(child:Column(spacing:8,
           mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
           children:[
             Text('수량 단위: $unit / 규격: ${item.specification}',
@@ -551,52 +572,31 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         projectId:widget.projectId,projectTitle:widget.projectTitle,
         surveys:_items,meta:widget.projectMeta);
       if(!mounted)return;
-      final save=await showDialog<bool>(context:context,
-        builder:(ctx)=>AlertDialog(title:const Text('건축 Excel 10시트 생성'),
-          content:const Text('입력 단가 출처 기준의 잠정 내역서입니다. 미확정 단가는 공란이며 기계와 동일한 총괄표 요율(검토용)을 적용합니다. 다른 위치에도 저장할까요?'),
-          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),
-            child:const Text('앱 내부 보관')),
-            FilledButton(onPressed:()=>Navigator.pop(ctx,true),
-              child:const Text('저장 위치 선택'))]));
-      if(save==true){
-        final ok=await BuildingExcelExporter.saveCopy(output);
-        _message(ok?'건축 Excel 내역서가 저장되었습니다.':'저장이 취소되었으며 생성본은 앱 내부에 있습니다.');
-      }else{_message('건축 Excel 생성본을 앱 내부에 저장했습니다.');}
+      await showGeneratedExcelActions(context, path: output.path,
+        title: '건축 내역서', saveCopy: () => BuildingExcelExporter.saveCopy(output));
     }catch(e){_message('건축 Excel 생성 오류(조사자료 유지): $e');}
     finally{if(mounted)setState(()=>_exporting=false);}
   }
 
   void _openBuildingReport({List<BuildingSurveyItem>? subset}) {
-    final rows = <DisciplineReportRow>[
-      for (final item in (subset ?? _items))
-        DisciplineReportRow(
-          indexLabel: item.surveyNo.isEmpty ? '기존' : item.surveyNo,
-          facility: item.facility,
-          location: item.position,
-          spec: '${item.specification} (${item.method})',
-          condition: item.defect,
-          actionPlan: '${buildingScopes[item.scope] ?? item.scope} · ${buildingOperations[item.operation] ?? item.operation}',
-          memo: item.memo,
-        ),
-    ];
-    Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => DisciplineReportPage(
-          disciplineTitle: '건축분야',
-          projectId: widget.projectId,
-          projectTitle: widget.projectTitle,
-          meta: widget.projectMeta,
-          rows: rows,
-          onExportCustomFile: () => exportDisciplineReport(
-            meta: widget.projectMeta ?? ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
-            discipline:'building', title:'건축분야', rows:[
-              for(final item in (subset ?? _items)) DisciplineReportInput(id:item.id,surveyNo:item.surveyNo,
-                facility:item.facility,location:item.position,spec:'${findBuildingKind(item.kindId)?.name??item.kindId} / ${item.specification} / ${item.method} / ${calculateBuildingQuantity(item).quantity??"미확정"} ${findBuildingKind(item.kindId)?.unit??""}',condition:item.defect,action:'${buildingScopes[item.scope]??item.scope} · ${buildingOperations[item.operation]??item.operation}',memo:item.memo,photos:item.photoPaths),
-            ]),
-        ),
-      ),
-    );
+    final target = subset ?? _items;
+    if (target.isEmpty) {
+      _message('건축 조사를 먼저 등록하세요.');
+      return;
+    }
+    final meta = widget.projectMeta ?? ExcelProjectMeta(
+      projectId: widget.projectId, projectTitle: widget.projectTitle);
+    Navigator.push<void>(context, MaterialPageRoute<void>(
+      builder: (_) => buildingReportPage(meta, target, totalSurveyGroups: _surveyGroups.length),
+    ));
+  }
+
+  Future<void> _openSurveyEditor() async {
+    await Navigator.push<void>(context, MaterialPageRoute<void>(
+      builder: (_) => BuildingSurveyPage(projectId: widget.projectId,
+        projectTitle: widget.projectTitle, projectMeta: widget.projectMeta),
+    ));
+    if (mounted) await _load();
   }
 
   void _openBuildingEstimatePreview() {
@@ -648,12 +648,23 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
   }
 
   @override
-  Widget build(BuildContext context)=>Scaffold(
+  Widget build(BuildContext context) {
+    if (widget.documentsOnly) {
+      return DisciplineEstimateActionsPage(
+        title: '건축 내역서',
+        description: _locked ? '기존 자료 보호를 위해 저장이 잠겼습니다.' :
+          !_loaded ? '조사자료를 읽는 중입니다.' : '건축 조사 ${_items.length}건 · 검토용 내역',
+        onEdit: _loaded && !_locked ? _openSurveyEditor : null,
+        onPreview: _loaded && !_locked && _items.isNotEmpty ? _openBuildingEstimatePreview : null,
+        onExport: _loaded && !_locked && _items.isNotEmpty && !_exporting ? _exportExcel : null,
+      );
+    }
+    return Scaffold(
     appBar:AppBar(
       title:const Text('건축 현장조사 · 복명 · 내역'),
       actions:[
         IconButton(
-          tooltip:'건축 복명서 미리보기',
+          tooltip:'건축 복명서·이메일',
           onPressed:_loaded&&!_locked?_openBuildingReport:null,
           icon:const Icon(Icons.description_outlined),
         ),
@@ -808,4 +819,5 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
       const SizedBox(height:40),
     ])),
   );
+  }
 }
