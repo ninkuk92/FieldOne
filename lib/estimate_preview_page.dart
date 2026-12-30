@@ -33,11 +33,13 @@ class EstimatePreviewPage extends StatelessWidget {
     required this.meta,
     required this.lines,
     required this.onExportExcel,
+    this.warnings = const [],
   });
 
   final String disciplineTitle;
   final ExcelProjectMeta meta;
   final List<EstimatePreviewLine> lines;
+  final List<String> warnings;
   final Future<void> Function() onExportExcel;
 
   @override
@@ -80,6 +82,14 @@ class EstimatePreviewPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (warnings.isNotEmpty) Card(
+                    color: const Color(0xFFFFF3E0),
+                    child: Padding(padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('조사·내역 확인 필요', style: TextStyle(fontWeight: FontWeight.bold)),
+                        for (final warning in warnings) Text(warning),
+                      ])),
+                  ),
                   if (lines.any((e) => e.amount == null && e.status != '제외'))
                     const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('미확정 항목은 합계에서 제외됩니다. 현재 금액은 잠정 금액입니다.', style: TextStyle(color: Colors.deepOrange))),
                   Card(

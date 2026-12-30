@@ -11,15 +11,15 @@ import 'work_models.dart';
 
 class ElectricalIntegratedExcel {
   static const sheets = <String>['표지','사업개요','총괄표','순공사비','일위대가','일위대가산출근거','단가대비','물량산출표','운임','견적서'];
-  static Uint8List build({required String projectId, required String projectTitle, required List<ElectricalPanelRecord> panels, required List<ElectricalWorkRecord> works, ExcelProjectMeta? meta}) {
+  static Uint8List build({required String projectId, required String projectTitle, required List<ElectricalPanelRecord> panels, required List<ElectricalWorkRecord> works, ExcelProjectMeta? meta, Map<String,String> linkWarnings=const {}}) {
     final effectiveMeta=meta??ExcelProjectMeta(projectId:projectId,projectTitle:projectTitle);
-    return ExcelExporter.build(mapElectricalEstimate(effectiveMeta,panels,works));
+    return ExcelExporter.build(mapElectricalEstimate(effectiveMeta,panels,works,linkWarnings:linkWarnings));
   }
 
   static Future<PanelExcelOutput> createLocal({required String projectId,
     required String projectTitle,required List<ElectricalPanelRecord> panels,
-    required List<ElectricalWorkRecord> works,ExcelProjectMeta? meta}) async {
-    final bytes=build(projectId:projectId,projectTitle:projectTitle,panels:panels,works:works,meta:meta);
+    required List<ElectricalWorkRecord> works,ExcelProjectMeta? meta,Map<String,String> linkWarnings=const {}}) async {
+    final bytes=build(projectId:projectId,projectTitle:projectTitle,panels:panels,works:works,meta:meta,linkWarnings:linkWarnings);
     final folder=Directory(p.join((await getApplicationDocumentsDirectory()).path,
       'generated_electrical_xlsx'));
     await folder.create(recursive:true);

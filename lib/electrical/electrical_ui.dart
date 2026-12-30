@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'electrical_catalog.dart';
 import 'electrical_models.dart';
+import 'electrical_draft_link.dart';
 import 'electrical_rules.dart';
 import 'panel_ui.dart';
 import 'work_ui.dart';
@@ -46,6 +47,9 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
   String _actionPlan = '교체';
   String? _editingId;
   bool _editorOpen = false;
+  bool _linking = false;
+  String? _linkingItemId;
+  Map<String, ElectricalWorkRecord> _linkedWorks = <String, ElectricalWorkRecord>{};
   List<String> _photoPaths = <String>[];
   List<ElectricalDraftItem> _items = <ElectricalDraftItem>[];
   bool _loaded = false;
@@ -82,6 +86,19 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
     super.dispose();
   }
 
+  Map<String, ElectricalWorkRecord> _readLinkedWorks(SharedPreferences prefs) {
+    try {
+      final raw = prefs.getString('electrical_work_v1_${widget.projectId}');
+      if (raw == null) return <String, ElectricalWorkRecord>{};
+      return ElectricalWorkCollection.decode(raw, widget.projectId)
+        .works.fold<Map<String, ElectricalWorkRecord>>({}, (m, w) => m..[w.id] = w);
+    } catch (_) {
+      // Do not block viewing the survey. Linking still checks the stored data
+      // and refuses to overwrite it if decoding fails.
+      return <String, ElectricalWorkRecord>{};
+    }
+  }
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -92,6 +109,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
       if (mounted) {
         setState(() {
           _items = found;
+          _linkedWorks = _readLinkedWorks(prefs);
           _loaded = true;
         });
       }
@@ -261,34 +279,135 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
     }
   }
 
+  Future<void> _openWorkPage({String? focusWorkId}) async {
+    await Navigator.push<void>(context, MaterialPageRoute(
+      builder: (_) => ElectricalWorkPage(
+        projectId: widget.projectId, projectTitle: widget.projectTitle,
+        focusWorkId: focusWorkId,
+      ),
+    ));
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() => _linkedWorks = _readLinkedWorks(prefs));
+  }
+
   Future<void> _linkEstimate(ElectricalDraftItem item) async {
-    final action = const {'신설':'new', '교체':'replace', '철거':'remove'}[item.actionPlan];
-    if (action == null) { _message('보수·유지관리는 작업 범위를 확정한 뒤 시공내역에서 입력해 주세요.'); return; }
+    if (_linking || _locked || !_loaded) return;
+    setState(() { _linking = true; _linkingItemId = item.id; });
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
       final key = 'electrical_work_v1_${widget.projectId}';
-      final raw = prefs.getString(key);
-      final works = raw == null ? <ElectricalWorkRecord>[] : ElectricalWorkCollection.decode(raw, widget.projectId).works;
-      final id = 'draft:${item.id}';
-      final location = '${item.facility} / ${item.position}';
-      if (works.any((w) => w.id == id)) {
-        if (mounted) _message('이미 연결된 내역입니다. 변경된 수량·단가는 내역에서 확인해 주세요.');
-      } else if (works.any((w) => w.kindId == item.catalogId && w.specification == item.specification)) {
-        if (mounted) _message('동일 공종·규격의 기존 내역이 있습니다. 중복 방지를 위해 기존 내역을 확인해 주세요.');
-      } else {
-        final entry = findElectricalCatalogEntry(item.catalogId)!;
-        final record = ElectricalWorkRecord(id:id,kindId:item.catalogId,name:'${item.facility} · ${entry.name}',
-          specification:item.specification,action:action,physicalQuantity:item.quantity,
-          allowancePercent:item.materialAllowancePercent,location:location,
-          memo:'조사번호 ${item.surveyNo} · ${item.memo}',lines:defaultWorkLines(item.catalogId,action));
-        if (!await prefs.setString(key,ElectricalWorkCollection(projectId:widget.projectId,works:[...works,record]).encode())) {
+      List<ElectricalWorkRecord> readWorks() {
+        final raw = prefs.getString(key);
+        return raw == null ? <ElectricalWorkRecord>[] :
+          ElectricalWorkCollection.decode(raw, widget.projectId).works;
+      }
+      var works = readWorks();
+      var state = draftLinkState(item, works);
+      if (state == DraftLinkState.invalidId) {
+        _message('기존 조사의 항목 식별자가 올바르지 않아 연결할 수 없습니다. 원본을 확인해 주세요.');
+        return;
+      }
+      // Viewing an existing link must work even if the survey action changed.
+      final action = const {'신설':'new', '교체':'replace', '철거':'remove'}[item.actionPlan];
+      if (state != DraftLinkState.alreadyLinked && action == null) {
+        _message('보수·유지관리는 작업 범위를 확정한 뒤 시공내역에서 입력해 주세요.');
+        return;
+      }
+      if (state == DraftLinkState.alreadyLinked) {
+        final linked = works.firstWhere((w) => w.id == 'draft:${item.id}');
+        final differences = surveyLinkDifferences(item, linked);
+        if (differences.isNotEmpty) {
+          final proceed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+            title: const Text('조사와 연결 내역이 다릅니다'),
+            content: SizedBox(width: 360, child: SingleChildScrollView(child: Column(
+              mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('자동으로 덮어쓰지 않습니다. 내역 화면에서 필요한 값만 수정하세요.'),
+                for (final diff in differences) ...[
+                  const Divider(), Text(diff.label, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text('조사: ${diff.survey}'), Text('내역: ${diff.work}'),
+                ],
+              ],
+            ))),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('닫기')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('연결 내역 보기')),
+            ],
+          ));
+          if (proceed != true || !mounted) return;
+        }
+      }
+      final orphaned = orphanedWorkMatches(item, works, _items.map((i)=>i.id).toSet());
+      if (state == DraftLinkState.possibleManualDuplicate ||
+          (state == DraftLinkState.ready && orphaned.isNotEmpty)) {
+        final matches = [...possibleManualMatches(item, works), ...orphaned];
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(orphaned.isEmpty ? '동일 규격 수동 내역 확인' : '기존 연결 내역 확인'),
+            content: SizedBox(width: 360, child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('이번 조사: ${item.facility} / ${item.position} · ${item.quantity} ${workUnits[item.catalogId] ?? ''}',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(orphaned.isEmpty
+                    ? '같은 공종·규격의 수동 내역입니다. 다른 위치의 별도 물량인 경우에만 연결하세요. 기존 내역은 덮어쓰지 않습니다.'
+                    : '원 조사가 삭제된 동일 규격 내역이 남아 있습니다. 중복 물량이 아닌지 확인하세요.'),
+                  for (final match in matches) ...[
+                    const Divider(),
+                    Text(match.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    if(match.id.startsWith('draft:')) const Text('원 조사 삭제됨'),
+                    Text('위치: ${match.location.isEmpty ? '미입력' : match.location}'),
+                    Text('수량: ${match.physicalQuantity} ${workUnits[match.kindId] ?? ''} · '
+                      '조치: ${workActions[match.action] ?? match.action}'),
+                  ],
+                ],
+              ),
+            )),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('별도 조사로 연결')),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        // Re-read after the dialog so a concurrent saved link is not duplicated.
+        await prefs.reload();
+        if(!mounted) return;
+        works = readWorks();
+        state = draftLinkState(item, works);
+      }
+      if (state != DraftLinkState.alreadyLinked) {
+        final entry = findElectricalCatalogEntry(item.catalogId);
+        if (entry == null || action == null) {
+          _message('미지원 전기 공종 또는 작업 범위는 연결할 수 없습니다.');
+          return;
+        }
+        final location = [item.facility, item.position]
+          .where((v) => v.trim().isNotEmpty).join(' / ');
+        final record = ElectricalWorkRecord(
+          id: 'draft:${item.id}', kindId: item.catalogId, surveyNo: item.surveyNo.trim(),
+          name: '${item.facility} · ${entry.name}', specification: item.specification,
+          action: action, physicalQuantity: item.quantity,
+          allowancePercent: item.materialAllowancePercent, location: location,
+          memo: '조사번호 ${item.surveyNo.isEmpty ? '미지정(기존 자료)' : item.surveyNo} · ${item.memo}',
+          lines: defaultWorkLines(item.catalogId, action),
+        );
+        if (!await prefs.setString(key, ElectricalWorkCollection(
+          projectId: widget.projectId, works: [...works, record],
+        ).encode())) {
           throw StateError('내역 저장 실패');
         }
         if (mounted) _message('내역 연결 완료. 단가·철거수량 등 미확정 항목을 확인하세요.');
       }
-      if (!mounted) return;
-      await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => ElectricalWorkPage(projectId:widget.projectId,projectTitle:widget.projectTitle)));
-    } catch (error) { if (mounted) _message('내역 연결 실패: $error'); }
+      if (mounted) await _openWorkPage(focusWorkId: 'draft:${item.id}');
+    } catch (error) {
+      if (mounted) _message('내역 연결 실패: $error');
+    } finally {
+      if (mounted) setState(() { _linking = false; _linkingItemId = null; });
+    }
   }
 
   Map<String, List<ElectricalDraftItem>> get _surveyGroups {
@@ -392,6 +511,8 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
+              Text('1. 조사 기본정보', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
               TextField(
                 controller: _surveyNo,
                 decoration: const InputDecoration(
@@ -427,6 +548,8 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                 ),
               ),
               const SizedBox(height: 14),
+              Text('2. 설비·규격·수량', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 key: ValueKey('group-${_entry.group}'),
                 initialValue: _entry.group,
@@ -519,7 +642,9 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                   ),
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
+              Text('3. 현장 상태·사진', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 key: ValueKey('condition-$_editingId-$_condition'),
                 initialValue: _condition,
@@ -716,9 +841,14 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                           builder: (context) {
                             final entry = findElectricalCatalogEntry(item.catalogId);
                             if (entry == null) {
+                              final linked = _linkedWorks.containsKey('draft:${item.id}');
                               return ListTile(
                                 title: Text('미지원 항목 ${item.catalogId}'),
                                 subtitle: const Text('검토 필요'),
+                                trailing: linked ? TextButton(
+                                  onPressed: _locked || _linking ? null : () => _linkEstimate(item),
+                                  child: const Text('연결 내역 보기'),
+                                ) : null,
                               );
                             }
                             final result = calculateElectricalQuantity(item);
@@ -743,7 +873,10 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                                     tooltip: '삭제',
                                     onPressed: _locked ? null : () async {
                                       final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-                                        title: const Text('설비 삭제'), content: Text('${entry.name} 조사자료를 삭제하시겠습니까?'),
+                                        title: const Text('설비 삭제'), content: Text(
+                                          _linkedWorks.containsKey('draft:${item.id}')
+                                            ? '${entry.name} 조사만 삭제합니다. 연결된 시공내역과 단가는 남습니다. 삭제할까요?'
+                                            : '${entry.name} 조사자료를 삭제하시겠습니까?'),
                                         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
                                           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('삭제'))],
                                       ));
@@ -766,13 +899,29 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                                   child: Wrap(
                                     spacing: 8,
                                     children: [
+                                      if (_linkedWorks['draft:${item.id}'] != null &&
+                                          surveyLinkDifferences(item, _linkedWorks['draft:${item.id}']!).isNotEmpty)
+                                        const Chip(
+                                          avatar: Icon(Icons.warning_amber_outlined, size: 16),
+                                          label: Text('조사와 다름'),
+                                        ),
                                       OutlinedButton.icon(
                                         onPressed: _locked ? null : () => _startEdit(item),
                                         icon: const Icon(Icons.edit_outlined, size: 18),
                                         label: const Text('수정하기'),
                                       ),
-                                      if (workKinds.containsKey(item.catalogId))
-                                        OutlinedButton.icon(onPressed: _locked ? null : () => _linkEstimate(item), icon: const Icon(Icons.calculate_outlined), label: const Text('내역 연결')),
+                                      if (workKinds.containsKey(item.catalogId) ||
+                                          _linkedWorks.containsKey('draft:${item.id}'))
+                                        FilledButton.tonalIcon(
+                                          onPressed: _locked || _linking ? null : () => _linkEstimate(item),
+                                          icon: Icon(_linkingItemId == item.id
+                                            ? Icons.hourglass_top
+                                            : _linkedWorks.containsKey('draft:${item.id}')
+                                              ? Icons.link : Icons.calculate_outlined),
+                                          label: Text(_linkingItemId == item.id ? '연결 중' :
+                                            _linkedWorks.containsKey('draft:${item.id}')
+                                              ? '연결 내역 보기' : '내역 연결'),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -827,15 +976,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                             label: const Text('배전반·MCC 내역'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: () => Navigator.push<void>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ElectricalWorkPage(
-                                  projectId: widget.projectId,
-                                  projectTitle: widget.projectTitle,
-                                ),
-                              ),
-                            ),
+                            onPressed: () => _openWorkPage(),
                             icon: const Icon(Icons.electrical_services),
                             label: const Text('전동기·케이블 시공내역'),
                           ),

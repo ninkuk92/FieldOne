@@ -79,9 +79,22 @@ WorkEstimateResult calculateWorkEstimate(ElectricalWorkRecord work) {
       work.terminationCount!%1 != 0)) {
     issues.add('단말·접속 개소 수량 확인 필요');
   }
+  final counts=<String,int>{};
+  for(final line in work.lines) { counts.update(line.id,(n)=>n+1,ifAbsent:()=>1); }
   final seen=<String>{};
   for(final line in work.lines) {
-    if(!seen.add(line.id)) issues.add('동일 공종 내 중복 산출행 ID: ${line.id}');
+    final first=seen.add(line.id);
+    if((counts[line.id]??0)>1) {
+      if(first) issues.add('동일 공종 내 중복 산출행 ID: ${line.id}');
+      rows.add(WorkEstimateRow(line:line,quantity:null,status:'검토 필요',
+        reason:'중복 산출행 ID. 중복 해소 전에는 합산하지 않습니다.'));
+      continue;
+    }
+    if(line.reviewRequired) {
+      rows.add(WorkEstimateRow(line:line,quantity:null,status:'검토 필요',
+        reason:line.reviewReason.isEmpty ? '이전 기준 단가 재확인 필요' : line.reviewReason));
+      continue;
+    }
     if(!const ['material','labor','expense'].contains(line.category)) {
       rows.add(WorkEstimateRow(line:line,quantity:null,status:'검토 필요',reason:'비용 분류 오류'));
       continue;
@@ -165,6 +178,17 @@ WorkEstimateResult calculateWorkEstimate(ElectricalWorkRecord work) {
     }
     rows.add(WorkEstimateRow(line:line,quantity:qty,status:'산출 가능',
       reason:'입력된 단가·근거에 따른 잠정 직접공사비', amount:amount));
+  }
+  // Legacy records may contain only a subset of standard rows. Never treat a
+  // partially priced record as complete. Surface missing rows as unpriced
+  // review items without changing storage; the editor can restore them.
+  if(workKinds.containsKey(work.kindId) && workActions.containsKey(work.action)) {
+    for(final template in defaultWorkLines(work.kindId,work.action)) {
+      if(seen.contains(template.id)) continue;
+      if(template.stage=='termination' && work.terminationCount==0) continue;
+      rows.add(WorkEstimateRow(line:template,quantity:null,status:'검토 필요',
+        reason:'표준 산출행 누락. 수량·규격 수정에서 복구 후 단가를 확인하세요.'));
+    }
   }
   if(workSupportsAllowance(work.kindId) && work.terminationCount==null &&
      work.action!='remove') {

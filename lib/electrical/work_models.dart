@@ -32,7 +32,8 @@ class WorkCostLine {
     this.unitPrice, this.laborCoefficient, this.laborWage,
     this.manualQuantity,
     this.source = '', this.catalogId = '', this.catalogCode = '',
-    this.catalogDate = '', this.note = ''});
+    this.catalogDate = '', this.note = '', this.reviewRequired = false,
+    this.reviewReason = ''});
   final String id;
   /// material, installation, removal, testing, termination, transport
   final String stage;
@@ -48,6 +49,17 @@ class WorkCostLine {
   final String catalogCode;
   final String catalogDate;
   final String note;
+  /// Preserved historical prices must not be included until explicitly reviewed.
+  final bool reviewRequired;
+  final String reviewReason;
+
+  WorkCostLine requiringReview(String reason) => WorkCostLine(
+    id:id,stage:stage,category:category,label:label,unit:unit,
+    unitPrice:unitPrice,laborCoefficient:laborCoefficient,laborWage:laborWage,
+    manualQuantity:manualQuantity,source:source,catalogId:catalogId,
+    catalogCode:catalogCode,catalogDate:catalogDate,note:note,
+    reviewRequired:true,reviewReason:reason,
+  );
 
   WorkCostLine withPricing({double? unitPrice, double? laborCoefficient,
     double? laborWage, double? manualQuantity, String? source, String? catalogId, String? catalogCode,
@@ -58,7 +70,8 @@ class WorkCostLine {
       manualQuantity:manualQuantity??this.manualQuantity,
       source:source??this.source,
       catalogId:catalogId??'', catalogCode:catalogCode??'',
-      catalogDate:catalogDate??'', note:note??this.note);
+      catalogDate:catalogDate??'', note:note??this.note,
+      reviewRequired:reviewRequired,reviewReason:reviewReason);
   Map<String,dynamic> toJson() => {
     'id':id, 'stage':stage, 'category':category,'label':label,'unit':unit,
     'unitPrice':unitPrice,'laborCoefficient':laborCoefficient,
@@ -66,6 +79,7 @@ class WorkCostLine {
     if(manualQuantity!=null)'manualQuantity':manualQuantity,
     'source':source,'catalogId':catalogId,
     'catalogCode':catalogCode,'catalogDate':catalogDate,'note':note,
+    if(reviewRequired)'reviewRequired':true,if(reviewReason.isNotEmpty)'reviewReason':reviewReason,
   };
   factory WorkCostLine.fromJson(Map<String,dynamic> v) => WorkCostLine(
     id:v['id'] as String? ?? '', stage:v['stage'] as String? ?? '',
@@ -80,6 +94,8 @@ class WorkCostLine {
     catalogCode:v['catalogCode'] as String? ?? '',
     catalogDate:v['catalogDate'] as String? ?? '',
     note:v['note'] as String? ?? '',
+    reviewRequired:v['reviewRequired'] as bool? ?? false,
+    reviewReason:v['reviewReason'] as String? ?? '',
   );
 }
 
@@ -88,7 +104,8 @@ class ElectricalWorkRecord {
     required this.name,required this.specification,required this.action,
     required this.physicalQuantity,required this.lines,
     this.allowancePercent,this.removalQuantity,this.terminationCount,
-    this.location='',this.memo=''});
+    this.location='',this.memo='',this.surveyNo='',
+    this.basisHistory=const [],this.revisionSavedAt='',this.quantityUnconfirmed=false});
   final String id;
   final String kindId;
   final String name;
@@ -96,6 +113,9 @@ class ElectricalWorkRecord {
   final String action;
   /// Measured physical installation length/count, NOT allowance-included.
   final double physicalQuantity;
+  /// A missing legacy quantity is not a measured zero. Preserve it as null
+  /// on disk until the user explicitly enters a measured quantity.
+  final bool quantityUnconfirmed;
   /// Cable-only material surcharge. Null means a basis has not been chosen.
   final double? allowancePercent;
   /// Measured demolition length/count, may differ from new installation.
@@ -104,28 +124,64 @@ class ElectricalWorkRecord {
   final double? terminationCount;
   final String location;
   final String memo;
+  // Optional display number; the stable record ID remains the link identity.
+  final String surveyNo;
   final List<WorkCostLine> lines;
-  ElectricalWorkRecord withLines(List<WorkCostLine> newLines) => ElectricalWorkRecord(
+  /// Flat, local snapshots of prior pricing bases; never included in estimates.
+  final List<ElectricalWorkRecord> basisHistory;
+  final String revisionSavedAt;
+
+  ElectricalWorkRecord snapshot() => ElectricalWorkRecord(
+    id:id,kindId:kindId,name:name,specification:specification,action:action,
+    physicalQuantity:physicalQuantity,lines:List.of(lines),
+    allowancePercent:allowancePercent,removalQuantity:removalQuantity,
+    terminationCount:terminationCount,location:location,memo:memo,surveyNo:surveyNo,
+    revisionSavedAt:DateTime.now().toUtc().toIso8601String(),
+    quantityUnconfirmed:quantityUnconfirmed,
+  );
+
+  /// Restoring a basis keeps current identity and field metadata, and snapshots
+  /// the current basis first so the operation is reversible.
+  ElectricalWorkRecord restoreBasis(ElectricalWorkRecord previous) =>
+    ElectricalWorkRecord(id:id,kindId:previous.kindId,name:name,
+      specification:previous.specification,action:previous.action,
+      physicalQuantity:previous.physicalQuantity,lines:List.of(previous.lines),
+      allowancePercent:previous.allowancePercent,removalQuantity:previous.removalQuantity,
+      terminationCount:previous.terminationCount,location:location,memo:memo,surveyNo:surveyNo,
+      quantityUnconfirmed:previous.quantityUnconfirmed,
+      basisHistory:[...basisHistory,snapshot()]);
+
+  ElectricalWorkRecord withLines(List<WorkCostLine> newLines,{bool saveSnapshot=false}) => ElectricalWorkRecord(
     id:id,kindId:kindId,name:name,specification:specification,
     action:action,physicalQuantity:physicalQuantity,lines:newLines,
     allowancePercent:allowancePercent,removalQuantity:removalQuantity,
-    terminationCount:terminationCount,location:location,memo:memo);
-  Map<String,dynamic> toJson() => {
+    terminationCount:terminationCount,location:location,memo:memo,surveyNo:surveyNo,
+    basisHistory:saveSnapshot?[...basisHistory,snapshot()]:basisHistory,revisionSavedAt:revisionSavedAt,quantityUnconfirmed:quantityUnconfirmed);
+  Map<String,dynamic> toJson({bool includeHistory=true}) => {
     'id':id,'kindId':kindId,'name':name,'specification':specification,
-    'action':action,'physicalQuantity':physicalQuantity,
+    'action':action,'physicalQuantity':quantityUnconfirmed?null:physicalQuantity,
     'allowancePercent':allowancePercent,'removalQuantity':removalQuantity,
     'terminationCount':terminationCount,'location':location,'memo':memo,
+    if(surveyNo.isNotEmpty)'surveyNo':surveyNo,
+    if(revisionSavedAt.isNotEmpty)'revisionSavedAt':revisionSavedAt,
+    if(includeHistory && basisHistory.isNotEmpty)
+      'basisHistory':basisHistory.map((w)=>w.toJson(includeHistory:false)).toList(),
     'lines':lines.map((l)=>l.toJson()).toList(),
   };
-  factory ElectricalWorkRecord.fromJson(Map<String,dynamic> x) => ElectricalWorkRecord(
+  factory ElectricalWorkRecord.fromJson(Map<String,dynamic> x, {bool readHistory=true}) => ElectricalWorkRecord(
     id:x['id'] as String? ?? '',kindId:x['kindId'] as String? ?? '',
     name:x['name'] as String? ?? '',specification:x['specification'] as String? ?? '',
     action:x['action'] as String? ?? '',
-    physicalQuantity:(x['physicalQuantity'] as num?)?.toDouble()??double.nan,
+    physicalQuantity:(x['physicalQuantity'] as num?)?.toDouble()??0,
+    quantityUnconfirmed:x['physicalQuantity']==null,
     allowancePercent:(x['allowancePercent'] as num?)?.toDouble(),
     removalQuantity:(x['removalQuantity'] as num?)?.toDouble(),
     terminationCount:(x['terminationCount'] as num?)?.toDouble(),
     location:x['location'] as String? ?? '',memo:x['memo'] as String? ?? '',
+    surveyNo:x['surveyNo'] as String? ?? '',
+    revisionSavedAt:x['revisionSavedAt'] as String? ?? '',
+    basisHistory:readHistory ? (x['basisHistory'] as List<dynamic>? ?? const []).map((v)=>
+      ElectricalWorkRecord.fromJson(Map<String,dynamic>.from(v as Map),readHistory:false)).toList() : const [],
     lines:(x['lines'] as List<dynamic>? ?? const []).map((l)=>
       WorkCostLine.fromJson(Map<String,dynamic>.from(l as Map))).toList(),
   );
@@ -133,7 +189,7 @@ class ElectricalWorkRecord {
 
 class ElectricalWorkCollection {
   const ElectricalWorkCollection({required this.projectId,required this.works});
-  static const schemaVersion=1;
+  static const schemaVersion=2;
   final String projectId;
   final List<ElectricalWorkRecord> works;
   String encode()=>jsonEncode({
@@ -142,7 +198,7 @@ class ElectricalWorkCollection {
   });
   factory ElectricalWorkCollection.decode(String s,String expectedProject) {
     final data=jsonDecode(s);
-    if(data is! Map<String,dynamic> || data['schemaVersion'] != schemaVersion ||
+    if(data is! Map<String,dynamic> || (data['schemaVersion'] != 1 && data['schemaVersion'] != schemaVersion) ||
       data['projectId'] != expectedProject || data['works'] is! List) {
       throw const FormatException('전기 설치 공종 자료가 일치하지 않아 원본을 보호합니다.');
     }

@@ -152,7 +152,8 @@ DisciplineExportProject mapBuildingEstimate(ExcelProjectMeta meta,List<BuildingS
   return DisciplineExportProject(meta:meta,trade:'건축공사',sites:sites,costs:costs,unresolved:unresolved,warnings:warnings);
 }
 
-DisciplineExportProject mapElectricalEstimate(ExcelProjectMeta meta,List<ElectricalPanelRecord> panels,List<ElectricalWorkRecord> works){
+DisciplineExportProject mapElectricalEstimate(ExcelProjectMeta meta,List<ElectricalPanelRecord> panels,List<ElectricalWorkRecord> works,
+  {Map<String,String> linkWarnings=const {}}){
   final sites=<SiteRecord>[],costs=<EstimateItem>[],warnings=<String>[];
   final ids=<String>{}; var unresolved=0;
   for(final panel in panels){
@@ -178,23 +179,24 @@ DisciplineExportProject mapElectricalEstimate(ExcelProjectMeta meta,List<Electri
   for(final work in works){
     final id='work:${work.id}'; if(work.id.isEmpty||!ids.add(id))throw StateError('전기공종 ID 중복/누락');
     final result=calculateWorkEstimate(work);unresolved+=result.unresolvedCount;warnings.addAll(result.issues);
-    sites.add(DisciplineExportSite(id:id,number:work.id,facility:work.name,location:work.location,
+    final number=work.surveyNo.trim().isEmpty ? '미지정' : work.surveyNo.trim();
+    sites.add(DisciplineExportSite(id:id,number:number,facility:work.name,location:work.location,
       trade:'전기공사',equipment:workKinds[work.kindId]??work.kindId,
-      exactSpec:work.specification,measuredQuantity:work.physicalQuantity,
+      exactSpec:work.specification,measuredQuantity:work.quantityUnconfirmed?null:work.physicalQuantity,
       measuredUnit:workUnits[work.kindId]??'',action:workActions[work.action]??work.action,
       measureBasis:[if(work.allowancePercent!=null)'자재할증 ${work.allowancePercent}%',
         if(work.removalQuantity!=null)'철거 ${work.removalQuantity}',
         if(work.terminationCount!=null)'단말 ${work.terminationCount}개소',
         for(final row in result.rows)if(row.line.stage=='material')'자재수량 ${row.quantity??"미확정"} ${row.line.unit}',
-        work.memo,...result.issues].where((s)=>s.isNotEmpty).join(' · ')));
+        work.memo,if(linkWarnings[work.id]!=null)linkWarnings[work.id]!,...result.issues].where((s)=>s.isNotEmpty).join(' · ')));
     var i=0;
     for(final row in result.rows){
       final l=row.line,q=row.quantity;
       final rate=row.status=='산출 가능'&&row.amount!=null&&q!=null&&q>0?row.amount!/q:null;
-      costs.add(DisciplineExportCost(id:'$id:${i++}',siteId:id,number:work.id,
+      costs.add(DisciplineExportCost(id:'$id:${i++}',siteId:id,number:number,
         name:l.label,spec:work.specification,unit:l.unit,measuredQuantity:q,rate:rate,
         costKind:l.category,stage:l.stage,source:l.source,code:l.catalogCode,date:l.catalogDate,
-        status:row.status,note:'${row.reason} ${l.note}'));
+        status:row.status,note:'${row.reason} ${l.note} ${linkWarnings[work.id]??''}'));
     }
   }
   if(panels.isNotEmpty&&works.any((w)=>w.kindId=='inverter')){

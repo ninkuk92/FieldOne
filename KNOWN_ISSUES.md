@@ -1,3 +1,9 @@
+## PR #8 후속 검증
+- Android 실기기 화면·설치·기존 조사와 사진 보존 및 HWPX/Excel 렌더링은 미검증입니다. SDK가 없는 로컬 환경에서 APK 빌드는 실패했습니다.
+- Pickle 직접 검토는 확인되지 않았습니다. Claude Opus 지적은 수정 후보에 반영했습니다. 공통 검토 기록은 AI_REVIEW.md를 참조합니다.
+- 전기 시공내역 저장 스키마는 2입니다. 이전 앱은 새 자료를 읽거나 덮어쓰지 못하도록 잠깁니다. 이전 버전과 혼용하지 마세요.
+- 연결 후 조사 변경은 내역에 자동 반영하지 않습니다. 불일치 표시를 확인하고 내역 화면에서 필요한 값만 수정하세요.
+
 ## BUILD147
 - GitHub Actions CI(`47023538808`, `47025897616`)에서 `flutter analyze` 0 issues, `flutter test` 204 tests passed, universal 테스트 APK(`app-debug.apk`, `.notebooktest`) 빌드까지 완료함.
 - Android 실기기에서의 앱 설치·업데이트(`PackageManager` 서명 비교 포함)·카카오 위성도·이메일 첨부 실동작은 실기기 부재로 미실행 상태임.
