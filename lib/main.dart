@@ -25,6 +25,7 @@ import 'discipline_actions.dart';
 import 'document_file_actions.dart';
 import 'document_archive.dart';
 import 'document_archive_page.dart';
+import 'project_survey_summary.dart';
 import 'photo_view.dart';
 import 'discipline_report_pages.dart';
 import 'electrical/electrical_estimate_hub.dart';
@@ -9752,6 +9753,18 @@ class _ProjectListPageState extends State<ProjectListPage>
     }
   }
 
+  Future<String> _surveySummary(Project project) async {
+    final prefs = await SharedPreferences.getInstance();
+    final electrical = countStoredSurveyGroups(
+      prefs.getString('electrical_draft_v1_${project.id}'));
+    final building = countStoredSurveyGroups(
+      prefs.getString('building_survey_v1_${project.id}'));
+    final mechanical = project.sites
+      .map((s) => s.locationNo.trim().isEmpty ? 'id:${s.id}' : 'number:${s.locationNo.trim()}')
+      .toSet().length;
+    return '기계·준설 $mechanical건 · 전기 ${electrical ?? "확인 필요"} · 건축 ${building ?? "확인 필요"}';
+  }
+
   Future<bool> _confirmDelete(String title) async {
     return await showDialog<bool>(
           context: context,
@@ -10044,8 +10057,12 @@ class _ProjectListPageState extends State<ProjectListPage>
                   child: ListTile(
                     leading: const CircleAvatar(child: Icon(Icons.assignment)),
                     title: Text(p.title),
-                    subtitle: Text(
-                      '${DateFormat('yyyy.MM.dd').format(p.tripDate)} · ${p.sites.map((site) => site.locationNo).toSet().length}건 조사',
+                    subtitle: FutureBuilder<String>(
+                      future: _surveySummary(p),
+                      builder: (context, snapshot) => Text(
+                        '${DateFormat('yyyy.MM.dd').format(p.tripDate)}'
+                        '${snapshot.hasData ? ' · ${snapshot.data}' : ''}',
+                      ),
                     ),
                     trailing: PopupMenuButton<String>(
                       onSelected: (v) async {

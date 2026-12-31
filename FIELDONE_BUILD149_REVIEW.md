@@ -26,9 +26,10 @@
 6. `flutter build web --release --no-pub --no-wasm-dry-run`. PR의 FieldOne web preview 작업에서 웹 빌드 묶음을 내려받을 수 있습니다. 로컬에서는 웹 서버로 열고, index.html을 파일로 직접 열지 않습니다.
 
 ## 로컬 실행 결과
-- Flutter 3.44.8 분석: 이슈 0건. VM 테스트 250개 통과. 정적 검사 4종과 릴리스 모의 테스트 3개 통과.
+- Flutter 3.44.8 분석: 이슈 0건. VM 테스트 252개 통과. 정적 검사 4종과 릴리스 모의 테스트 3개 통과.
 - Flutter Web 릴리스 빌드 성공. 비공개 웹 미리보기에서 가상 건축 균열 3m를 입력해 내역서 미리보기, XLSX 생성, 생성 파일 목록에서 재열기를 확인했습니다. 실제 iPhone Safari는 미확인입니다.
-- 별도 Chrome 자동 테스트는 로컬 샌드박스 소켓 제한으로 실행하지 못했습니다. 브라우저 저장·재열기 테스트를 PR 웹 CI에 추가했습니다.
+- PR #8의 a8a3256에서 [FieldOne CI](https://github.com/ninkuk92/FieldOne/actions/runs/52874828030)와 [웹 CI](https://github.com/ninkuk92/FieldOne/actions/runs/52874828120)가 성공했습니다. 웹 CI에는 Chrome 저장·재열기 시험이 포함됩니다. 로컬 Chrome 자동 시험은 샌드박스 소켓 제한으로 실행하지 못했습니다.
+- 실제 웹 화면에서 건축 자료가 있는데 홈에 기계 기준 0건으로 보이는 문제를 발견했습니다. 홈의 기계·전기·건축 조사 건수를 따로 표시하도록 보완했습니다.
 - 릴리스 스크립트 테스트의 게시 메시지는 가짜 gh를 사용한 모의 결과이며 실제 릴리스 게시가 아닙니다.
 
 ## 수동 수락 기준
