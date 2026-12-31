@@ -1,0 +1,36 @@
+name: FieldOne web preview
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fieldone-web-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - id: sdk
+        run: echo "version=$(tr -d '\r\n' < .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.sdk.outputs.version }}
+          cache: true
+          pub-cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+      - run: flutter test --no-pub
+      - run: flutter test --platform chrome --no-pub test/web_storage_browser_test.dart
+      - run: python3 -m unittest discover -s scripts -p test_publish_release.py
+      - run: flutter build web --release --no-pub --no-wasm-dry-run --base-href /
+      - run: test -s build/web/index.html && test -s build/web/main.dart.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FieldOne-web-preview-${{ github.run_id }}
+          path: build/web
+          if-no-files-found: error
+          retention-days: 14

@@ -33,11 +33,13 @@ class EstimatePreviewPage extends StatelessWidget {
     required this.meta,
     required this.lines,
     required this.onExportExcel,
+    this.warnings = const [],
   });
 
   final String disciplineTitle;
   final ExcelProjectMeta meta;
   final List<EstimatePreviewLine> lines;
+  final List<String> warnings;
   final Future<void> Function() onExportExcel;
 
   @override
@@ -55,7 +57,10 @@ class EstimatePreviewPage extends StatelessWidget {
 
     final indirectLabor = (directLabor * 0.191).roundToDouble();
     final laborSubtotal = directLabor + indirectLabor;
-    final directTotal = materialSum + directLabor + directExpense;
+    final unclassified = lines
+        .where((e) => e.categoryLabel == '미분류')
+        .fold<double>(0, (s, e) => s + (e.amount ?? 0));
+    final directTotal = materialSum + directLabor + directExpense + unclassified;
     final insurance = [0.0356, 0.0101, 0.03595, 0.0475, 0.023, 0.0009]
             .fold<double>(0, (sum, rate) => sum + (laborSubtotal * rate).roundToDouble()) +
         ((laborSubtotal * 0.03595).roundToDouble() * 0.1314).roundToDouble() +
@@ -63,7 +68,7 @@ class EstimatePreviewPage extends StatelessWidget {
         (directTotal * 0.00006).roundToDouble() +
         ((materialSum + laborSubtotal) * 0.055).roundToDouble();
     final expenseSubtotal = directExpense + insurance;
-    final pureConstruction = materialSum + laborSubtotal + expenseSubtotal;
+    final pureConstruction = materialSum + laborSubtotal + expenseSubtotal + unclassified;
     final generalAdmin = (pureConstruction * 0.08).roundToDouble();
     final profit =
         ((laborSubtotal + expenseSubtotal + generalAdmin) * 0.15).roundToDouble();
@@ -80,6 +85,14 @@ class EstimatePreviewPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (warnings.isNotEmpty) Card(
+                    color: const Color(0xFFFFF3E0),
+                    child: Padding(padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('조사·내역 확인 필요', style: TextStyle(fontWeight: FontWeight.bold)),
+                        for (final warning in warnings) Text(warning),
+                      ])),
+                  ),
                   if (lines.any((e) => e.amount == null && e.status != '제외'))
                     const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('미확정 항목은 합계에서 제외됩니다. 현재 금액은 잠정 금액입니다.', style: TextStyle(color: Colors.deepOrange))),
                   Card(
@@ -124,6 +137,8 @@ class EstimatePreviewPage extends StatelessWidget {
                           _sumRow('직접노무비', won.format(directLabor)),
                           _sumRow('간접노무비 (19.1%)', won.format(indirectLabor)),
                           _sumRow('직접경비', won.format(directExpense)),
+                          if (unclassified != 0)
+                            _sumRow('미분류 직접비', won.format(unclassified)),
                           _sumRow('제보험료·기타경비', won.format(insurance)),
                           _sumRow('순공사비 합계', won.format(pureConstruction),
                               bold: true),

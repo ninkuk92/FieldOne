@@ -14,7 +14,7 @@ main=read('lib/main.dart'); service=read('lib/update/fieldone_update_service.dar
 kt=read('android/app/src/main/kotlin/com/example/field_report_mvp/MainActivity.kt')
 ci=read('.github/workflows/release.yml'); pub=read('pubspec.yaml'); lock=read('pubspec.lock')
 version=re.search(r'^version:\s*(\S+)',pub,re.M)[1]
-check(f'현재 버전: {version}' in main,'version display')
+check(f"appBuildLabel = '{version}'" in main and '현재 버전:' in main,'version display')
 check('Timer.periodic(const Duration(hours: 1)' in main and '_updateTimer?.cancel()' in main,'foreground timer and disposal')
 check('AppLifecycleState.resumed' in main and '_lastUpdateCheck' in main,'resume recheck')
 check('ModalRoute.of(context)?.isCurrent' in main and 'PopScope(canPop: false' in main,'home only and modal update')

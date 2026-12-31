@@ -1,3 +1,26 @@
+# BUILD149 후보
+
+- 분야별 문서 동선 통일, 건축 내역 편집 진입 및 복귀 갱신, 생성 파일 보관·재열기.
+- Flutter 웹 빌드와 브라우저 저장 어댑터 추가. 업데이트 서명·릴리스 검증 및 사진 복구 보강.
+- 상세 검증과 실기기 미확인 항목: FIELDONE_BUILD149_REVIEW.md.
+
+## 2026-12-31: 문서·전기·건축 UX 통합 후보 (미배포)
+- 기계·전기·건축의 복명서/HWPX 및 내역/Excel 작업 동선을 통일하고, 열기·공유·다른 위치 저장을 제공합니다.
+- 전기 배전반·시공 내역 통합 탭과 전체 목록, 조사 연결·수동 대조 안내를 추가했습니다.
+- 건축 입력칸 간격을 정리하고, 일부 조사 복명서에 다른 위치도가 섞이지 않도록 했습니다.
+- 기계 내역 변경 확인, 견적자재 금액과 Excel 연결, 기존 의견 보존을 개선했습니다.
+
+## BUILD148 기반 PR #8 후보: 전기 조사 연결 검토 (미배포)
+- 동일 규격이라도 조사 ID가 다르면 별도 물량으로 연결하며 중복 후보는 확인합니다.
+- 기존 연결과 조사값이 다르면 표시하고, 표준행 누락과 미확정 단가를 구분합니다.
+- 산출 기준 변경 전 이력을 보존하고 추가 비용은 재확인 전 합산하지 않습니다. 미지정 번호는 내부 ID 대신 ‘미지정’으로 출력합니다.
+- 전기 시공내역 스키마 2는 이전 자료를 읽고, 구버전의 새 자료 덮어쓰기를 차단합니다. 기계 원본 양식 및 데이터 키 유지. 실제 기기·서명 APK 검증 전입니다.
+
+## BUILD148 기반 UX 개선 후보 (미배포)
+- 전기 조사 목록 우선, 신규 조사 및 기존 조사에 설비 추가, 입력 화면 분리, 삭제/취소 확인.
+- 건축 기존 조사에 보수공종 추가, 조사번호 자동 제안, 내역/단가 검토 접기.
+- 저장 스키마·산출식·기계 양식 불변. CI 및 APK 미검증.
+
 ## BUILD147 (0.9.6+147)
 - `lib/main.dart`, `lib/review/review_ui.dart`에 `dart:typed_data` import 복원(`Uint8List` 컴파일 오류 25건 해소) 및 미사용 private 함수 3건 제거.
 - `flutter analyze` 경고 18건(`unnecessary_null_comparison`, `invalid_null_aware_operator`, `dead_code`) 및 정보 39건(`curly_braces_in_flow_control_structures`, `dangling_library_doc_comments`, `use_super_parameters`, `unnecessary_brace_in_string_interps`, `unnecessary_underscores`, `prefer_interpolation_to_compose_strings`, `avoid_relative_lib_imports`) 전수 수정 → **0 issues**.

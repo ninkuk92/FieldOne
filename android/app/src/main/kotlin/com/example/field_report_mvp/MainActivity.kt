@@ -48,7 +48,9 @@ class MainActivity : FlutterActivity() {
         val allowed = File(cacheDir, "fieldone_updates").canonicalFile
         check(apk.canonicalFile.parentFile == allowed && apk.isFile &&
             apk.name == "FieldOne_BUILD${expectedVersion}_FINAL.apk") { "Invalid APK path" }
-        val flags = PackageManager.GET_SIGNATURES
+        val flags = if (Build.VERSION.SDK_INT >= 28)
+                    PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+                    else PackageManager.GET_SIGNATURES
         val installed = packageManager.getPackageInfo(packageName, flags)
         val incoming = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
             ?: error("Invalid APK")
@@ -56,8 +58,13 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         check(incoming.packageName == packageName && version(incoming) == expectedVersion.toLong() &&
             version(incoming) > version(installed)) { "Package or version mismatch" }
-        val currentCerts = installed.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
-        val incomingCerts = incoming.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+        fun certificates(info: android.content.pm.PackageInfo): Set<String> {
+            val signers = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners ?: info.signatures
+                          else info.signatures
+            return signers?.map { it.toCharsString() }?.toSet().orEmpty()
+        }
+        val currentCerts = certificates(installed)
+        val incomingCerts = certificates(incoming)
         check(currentCerts.isNotEmpty() && currentCerts == incomingCerts) { "APK signing certificate mismatch" }
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
@@ -371,7 +378,11 @@ class MainActivity : FlutterActivity() {
         val safeName = source.name
             .replace(Regex("""[\\/:*?"<>|]"""), "_")
             .ifBlank { "generated_document" }
-        val target = File(sharedDirectory, safeName)
+        // Separate copies prevent a later export with the same name from
+        // replacing an attachment still being read by another app.
+        val sessionDirectory = File(sharedDirectory, java.util.UUID.randomUUID().toString())
+        check(sessionDirectory.mkdirs()) { "파일 열기용 임시 폴더를 만들지 못했습니다." }
+        val target = File(sessionDirectory, safeName)
         if (source.canonicalPath != target.canonicalPath) {
             source.inputStream().use { input ->
                 target.outputStream().use { output ->

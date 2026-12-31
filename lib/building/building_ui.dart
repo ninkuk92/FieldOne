@@ -1,8 +1,8 @@
-import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 
 import '../photo_storage.dart';
+import '../photo_view.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,8 +12,10 @@ import 'building_rules.dart';
 import 'building_cost.dart';
 import 'building_cost_input.dart';
 import '../catalog_search_dialog.dart';
-import '../discipline_report.dart';
-import '../discipline_export_adapter.dart';
+import '../discipline_report_pages.dart';
+import '../discipline_actions.dart';
+import '../document_archive_page.dart';
+import '../document_file_actions.dart';
 import '../estimate_preview_page.dart';
 import '../krc_excel_standard.dart';
 import 'building_excel.dart';
@@ -24,15 +26,17 @@ import '../price_catalog.dart';
 /// records. This screen does not infer any certified costs or labor factors.
 class BuildingSurveyPage extends StatefulWidget {
   const BuildingSurveyPage({super.key,required this.projectId,
-    required this.projectTitle,this.projectMeta});
+    required this.projectTitle,this.projectMeta,this.documentsOnly=false,this.costsOnly=false});
   final String projectId,projectTitle;
   final ExcelProjectMeta? projectMeta;
+  final bool documentsOnly, costsOnly;
   @override
   State<BuildingSurveyPage> createState()=>_BuildingSurveyPageState();
 }
 class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
   List<BuildingSurveyItem> _items=[];
   bool _loaded=false,_locked=false,_exporting=false;
+  String? _lastSavedRaw;
   String get _storageKey=>'building_survey_v1_${widget.projectId}';
   @override
   void initState(){super.initState();_load();}
@@ -43,10 +47,11 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
   Future<void> _load() async {
     try {
       final prefs=await SharedPreferences.getInstance();
+      await prefs.reload();
       final text=prefs.getString(_storageKey);
       final restored=text==null?<BuildingSurveyItem>[]:
         BuildingSurveyCollection.decode(text,widget.projectId).items;
-      if(mounted)setState((){_items=restored;_loaded=true;});
+      if(mounted)setState((){_items=restored;_lastSavedRaw=text;_loaded=true;_locked=false;});
     }catch(e){
       if(mounted)setState((){_locked=true;_loaded=true;});
       _message('건축 조사자료 읽기 실패로 저장 잠금: $e');
@@ -56,12 +61,14 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     if(_locked)return false;
     try {
       final prefs=await SharedPreferences.getInstance();
+      await prefs.reload();
+      if(prefs.getString(_storageKey)!=_lastSavedRaw) throw StateError('다른 화면의 변경이 있습니다. 입력을 복사한 뒤 다시 열어 주세요.');
       final encoded=BuildingSurveyCollection(projectId:widget.projectId,
         items:next).encode();
       if(!await prefs.setString(_storageKey,encoded)){
         throw StateError('저장소에서 저장을 거부했습니다.');
       }
-      if(mounted)setState(()=>_items=next);
+      if(mounted)setState((){_items=next;_lastSavedRaw=encoded;});
       return true;
     }catch(e){_message('기존 건축 자료를 변경하지 못했습니다: $e');return false;}
   }
@@ -71,27 +78,39 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
       decoration:InputDecoration(labelText:label));
   }
 
-  Future<void> _edit({BuildingSurveyItem? old}) async {
-    var kindId=old?.kindId??buildingKinds.first.id;
-    var scope=old?.scope??'partial';
-    var operation=old?.operation??'repair';
-    var defect=old?.defect??buildingDefectsFor(kindId).first;
-    var method=old?.method??buildingMethodsFor(kindId,defect).first;
-    var direct=old?.directQuantity!=null;
-    final photoPaths=List<String>.from(old?.photoPaths??const []);
-    final surveyNo=TextEditingController(text:old?.surveyNo??'');
-    final facility=TextEditingController(text:old?.facility??'');
-    final position=TextEditingController(text:old?.position??'');
-    final specification=TextEditingController(text:old?.specification??'');
-    final count=TextEditingController(text:old?.count.toString()??'1');
-    final length=TextEditingController(text:old?.lengthM?.toString()??'');
-    final width=TextEditingController(text:old?.widthM?.toString()??'');
-    final deduction=TextEditingController(text:old?.deductionM2.toString()??'0');
-    final quantity=TextEditingController(text:old?.directQuantity?.toString()??'');
-    final removal=TextEditingController(text:old?.removalQuantity?.toString()??'');
-    final crackWidth=TextEditingController(text:old?.crackWidthMm?.toString()??'');
-    final measureNote=TextEditingController(text:old?.measureNote??'');
-    final memo=TextEditingController(text:old?.memo??'');
+  String _nextSurveyNo() {
+    var next = 1;
+    for (final item in _items) {
+      final number = int.tryParse(item.surveyNo.trim());
+      if (number != null && number >= next) next = number + 1;
+    }
+    while (_surveyGroups.containsKey('$next')) { next++; }
+    return '$next';
+  }
+
+  Future<void> _edit({BuildingSurveyItem? old, BuildingSurveyItem? group, BuildingSurveyItem? draft}) async {
+    final seed=draft??old;
+    var kindId=seed?.kindId??buildingKinds.first.id;
+    var scope=seed?.scope??'partial';
+    var operation=seed?.operation??'repair';
+    var defect=seed?.defect??buildingDefectsFor(kindId).first;
+    var method=seed?.method??buildingMethodsFor(kindId,defect).first;
+    var direct=seed?.directQuantity!=null;
+    final photoPaths=List<String>.from(seed?.photoPaths??const []);
+    final surveyNo=TextEditingController(text:seed?.surveyNo??group?.surveyNo??_nextSurveyNo());
+    final facility=TextEditingController(text:seed?.facility??group?.facility??
+      (widget.projectMeta?.area.trim().isNotEmpty == true ? widget.projectMeta!.area.trim() : widget.projectTitle));
+    final position=TextEditingController(text:seed?.position??'');
+    final specification=TextEditingController(text:seed?.specification??'');
+    final count=TextEditingController(text:seed?.count.toString()??'1');
+    final length=TextEditingController(text:seed?.lengthM?.toString()??'');
+    final width=TextEditingController(text:seed?.widthM?.toString()??'');
+    final deduction=TextEditingController(text:seed?.deductionM2.toString()??'0');
+    final quantity=TextEditingController(text:seed?.directQuantity?.toString()??'');
+    final removal=TextEditingController(text:seed?.removalQuantity?.toString()??'');
+    final crackWidth=TextEditingController(text:seed?.crackWidthMm?.toString()??'');
+    final measureNote=TextEditingController(text:seed?.measureNote??'');
+    final memo=TextEditingController(text:seed?.memo??'');
     var error='';
     final answer=await showDialog<BuildingSurveyItem>(context:context,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh){
@@ -105,10 +124,12 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         final recommended=buildingMethodsFor(kindId,defect);
         final visibleMethods=<String>{...recommended,if(method.isNotEmpty)method}.toList();
         return AlertDialog(
-          title:Text(old==null?'건축 보수 조사 추가':'건축 조사 수정'),
+          insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:20),
+          title:Text(old==null?(group==null?'건축 보수 조사 추가':'보수공종 추가'):'건축 조사 수정'),
           content:SizedBox(width:430,child:SingleChildScrollView(child:Column(
             mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
             children:[
+              const SizedBox(height:8),
               DropdownButtonFormField<String>(
                 key:ValueKey('building-kind-$kindId'),
                 initialValue:kindId,isExpanded:true,
@@ -121,14 +142,19 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                   direct=false;length.clear();width.clear();quantity.clear();
                   crackWidth.clear();deduction.text='0';
                 });}}),
+              const SizedBox(height:12),
               TextField(controller:surveyNo,decoration:const InputDecoration(
                 labelText:'조사번호 (예: 1, 2, 3)')),
+              const SizedBox(height:12),
               TextField(controller:facility,decoration:const InputDecoration(
-                labelText:'시설명 (예: ○○양수장 관리동)')),
+                labelText:'시설명',helperText:'예: ○○양수장 관리동')),
+              const SizedBox(height:12),
               TextField(controller:position,decoration:const InputDecoration(
-                labelText:'손상 위치 (예: 옥상 동측 3구간)')),
+                labelText:'손상 위치',helperText:'예: 옥상 동측 3구간')),
+              const SizedBox(height:12),
               TextField(controller:specification,decoration:const InputDecoration(
-                labelText:'실제 규격·재질 (예: 콘크리트 바닥 / 창호 1.2×1.5m)')),
+                labelText:'실제 규격·재질',helperText:'예: 콘크리트 바닥 / 창호 1.2×1.5m',helperMaxLines:2)),
+              const SizedBox(height:12),
               DropdownButtonFormField<String>(
                 key:ValueKey('building-defect-$kindId-$defect'),
                 initialValue:defect,isExpanded:true,
@@ -138,6 +164,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 onChanged:(v){if(v!=null){refresh((){
                   defect=v;method=buildingMethodsFor(kindId,defect).first;
                 });}}),
+              const SizedBox(height:12),
               DropdownButtonFormField<String>(
                 key:ValueKey('building-method-$kindId-$defect-$method'),
                 initialValue:method,isExpanded:true,
@@ -153,8 +180,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 padding:EdgeInsets.only(top:6,bottom:8),
                 child:Text('방화문·방화셔터: 인증 사양과 방화 성능, 법정 점검·연동 기준을 확인한 뒤 공법을 확정하세요. 임의 부속 교체 금지.',
                   style:TextStyle(fontSize:12,color:Colors.deepOrange))),
+              const SizedBox(height:12),
               Row(children:[
-                Expanded(child:DropdownButtonFormField<String>(initialValue:scope,
+                Expanded(child:DropdownButtonFormField<String>(initialValue:scope,isExpanded:true,
                   decoration:const InputDecoration(labelText:'보수 범위'),
                   items:buildingScopes.entries.map((e)=>DropdownMenuItem(
                     value:e.key,child:Text(e.value))).toList(),
@@ -166,28 +194,39 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                     value:e.key,child:Text(e.value,overflow:TextOverflow.ellipsis))).toList(),
                   onChanged:(v){if(v!=null)refresh(()=>operation=v);})),
               ]),
+              const SizedBox(height:12),
               _numberField(count,'동일 크기 반복 개소수 (정수)'),
+              const SizedBox(height:12),
               if(kind.measure!='each')SwitchListTile(contentPadding:EdgeInsets.zero,
                 title:const Text('직접 실측수량 사용'),
                 subtitle:const Text('불규칙 형상 / 치수식 대신 총합 수량 입력'),
                 value:direct,onChanged:(v)=>refresh(()=>direct=v)),
               if(direct)...[
                 _numberField(quantity,'실측 총합 수량 (${kind.unit}, 반복계산 없음)'),
+                const SizedBox(height:12),
                 TextField(controller:measureNote,decoration:const InputDecoration(
                   labelText:'직접 실측 산출근거 (필수)')),
               ] else ...[
                 if(kind.measure!='each')_numberField(length,'실측 길이 (m, 1개소 기준)'),
                 if(kind.measure=='area')...[
+                  const SizedBox(height:12),
                   _numberField(width,'실측 폭·높이 (m, 1개소 기준)'),
+                  const SizedBox(height:12),
                   _numberField(deduction,'개구부 공제면적 (㎡, 1개소 기준)'),
                 ],
+                const SizedBox(height:8),
                 Text('계산 단위: ${kind.measure=='area'?'(길이 × 폭 − 공제) × 개소수':kind.measure=='linear'?'길이 × 개소수':'개소수'}',
                   style:const TextStyle(fontSize:12)),
               ],
-              if(const ['crack_injection','crack_seal'].contains(kind.id))
+              if(const ['crack_injection','crack_seal'].contains(kind.id))...[
+                const SizedBox(height:12),
                 _numberField(crackWidth,'균열폭 (mm, 선택사항)'),
-              if(operation=='replace')
+              ],
+              if(operation=='replace')...[
+                const SizedBox(height:12),
                 _numberField(removal,'기존 철거 실측수량 (${kind.unit}, 별도 측정)'),
+              ],
+              const SizedBox(height:12),
               TextField(controller:memo,maxLines:2,
                 decoration:const InputDecoration(labelText:'현장사진 번호·손상상태·안전 메모')),
               const SizedBox(height:8),
@@ -229,7 +268,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                       ClipRRect(
                         borderRadius:BorderRadius.circular(8),
                         child:PhotoStorage.exists(photoPaths[i])
-                          ?Image.file(File(photoPaths[i]),width:88,height:66,fit:BoxFit.cover)
+                          ?FieldPhotoView(photoPaths[i],width:88,height:66,fit:BoxFit.cover)
                           :Container(width:88,height:66,color:Colors.black12,
                               child:const Icon(Icons.broken_image_outlined)),
                       ),
@@ -281,7 +320,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 return;
               }
               Navigator.pop(ctx,BuildingSurveyItem(
-                id:old?.id??'b_${DateTime.now().microsecondsSinceEpoch}',
+                id:seed?.id??'b_${DateTime.now().microsecondsSinceEpoch}',
                 kindId:kind.id,surveyNo:surveyNo.text.trim(),
                 facility:facility.text.trim(),
                 position:position.text.trim(),specification:specification.text.trim(),
@@ -290,7 +329,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                 directQuantity:measured,removalQuantity:rem,
                 crackWidthMm:crack,memo:memo.text.trim(),
                 measureNote:direct?measureNote.text.trim():'',
-                prices:old?.prices??const [],
+                prices:seed?.prices??const [],
                 photoPaths:List<String>.from(photoPaths),
               ));
             },child:const Text('저장')),
@@ -306,7 +345,11 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     final next=old==null?[..._items,answer]:[
       for(final x in _items)if(x.id==old.id)answer else x,
     ];
-    if(await _store(next))_message('건축 조사 저장 완료. 금액과 품셈은 검토 대기입니다.');
+    if(await _store(next)) {
+      _message('건축 조사 저장 완료. 금액과 품셈은 검토 대기입니다.');
+    } else if (mounted) {
+      await _edit(old:old,group:group,draft:answer);
+    }
   }
 
   Future<void> _delete(BuildingSurveyItem item) async {
@@ -352,15 +395,15 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     return answer;
   }
 
-  Future<void> _editCost(BuildingSurveyItem item,String stage) async {
+  Future<void> _editCost(BuildingSurveyItem item,String stage,{BuildingCostInput? draft}) async {
     final measured=calculateBuildingQuantity(item);
     final quantityRow=measured.rows.where((r)=>r.stage==stage).toList();
     final expense=buildingExpenseStages.containsKey(stage);
     if(!expense&&quantityRow.isEmpty)return;
     final name=expense?buildingExpenseStages[stage]! :quantityRow.first.description;
     final unit=expense?buildingExpenseUnits[stage]!:quantityRow.first.unit;
-    BuildingCostInput? previous;
-    for(final input in item.prices){if(input.stage==stage){previous=input;break;}}
+    BuildingCostInput? previous=draft;
+    if(previous==null) { for(final input in item.prices){if(input.stage==stage){previous=input;break;}} }
     final rate=TextEditingController(text:previous?.unitPrice?.toString()??'');
     final coef=TextEditingController(text:previous?.laborCoefficient?.toString()??'');
     final wage=TextEditingController(text:previous?.laborWage?.toString()??'');
@@ -378,7 +421,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     final value=await showDialog<BuildingCostInput>(context:context,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
         title:Text('$name · 단가 및 근거'),
-        content:SizedBox(width:420,child:SingleChildScrollView(child:Column(
+        content:SizedBox(width:420,child:SingleChildScrollView(child:Column(spacing:8,
           mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
           children:[
             Text('수량 단위: $unit / 규격: ${item.specification}',
@@ -393,7 +436,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                     source.text='${chosen.source} / ${chosen.name}';
                     code.text=chosen.code.isEmpty?chosen.id:chosen.code;
                     date.text=chosen.date;
-                    note.text='사용자 선택: ${chosen.id} / ${chosen.note}';
+                    if (note.text.trim().isEmpty) {
+                      note.text='사용자 선택: ${chosen.id} / ${chosen.note}';
+                    }
                   });
                 }).catchError((Object exception){
                   if(ctx.mounted)refresh(()=>error='단가자료 불러오기 실패: $exception');
@@ -407,17 +452,19 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                   initialQuery: item.specification,
                 );
                 if (picked == null || !ctx.mounted) return;
-                final pickedRate = stage == 'material'
-                    ? (picked.material > 0 ? picked.material : picked.total)
-                    : stage == 'installation' || stage == 'removal'
-                        ? (picked.labor > 0 ? picked.labor : picked.total)
-                        : (picked.expense > 0 ? picked.expense : picked.total);
+                final pickedRate = buildingCatalogComponent(picked, stage:stage,
+                  unit:unit, specification:item.specification);
+                if (pickedRate == null) {
+                  refresh(() => error='단위·규격이 다르거나 해당 비용 단가가 없습니다. 승인 근거로 직접 입력하세요.');
+                  return;
+                }
                 refresh(() {
-                  rate.text = pickedRate.toStringAsFixed(0);
+                  error='';
+                  rate.text = pickedRate.toString();
                   source.text = '${picked.source} / ${picked.name}';
                   code.text = picked.code.isEmpty ? picked.id : picked.code;
                   date.text = picked.date;
-                  note.text = picked.spec;
+                  // Preserve an existing user memo / quote reference.
                 });
               },
               icon: const Icon(Icons.search),
@@ -528,6 +575,8 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     if(await _store([for(final x in _items)
       if(x.id==item.id)x.withPrices(updated) else x])){
       _message(value.stage=='__DELETE__'?'입력 단가 삭제 완료':'건축 공종 단가·출처 저장 완료');
+    } else if (mounted && value.stage!='__DELETE__') {
+      await _editCost(item,stage,draft:value);
     }
   }
 
@@ -539,52 +588,31 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         projectId:widget.projectId,projectTitle:widget.projectTitle,
         surveys:_items,meta:widget.projectMeta);
       if(!mounted)return;
-      final save=await showDialog<bool>(context:context,
-        builder:(ctx)=>AlertDialog(title:const Text('건축 Excel 10시트 생성'),
-          content:const Text('입력 단가 출처 기준의 잠정 내역서입니다. 미확정 단가는 공란이며 기계와 동일한 총괄표 요율(검토용)을 적용합니다. 다른 위치에도 저장할까요?'),
-          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),
-            child:const Text('앱 내부 보관')),
-            FilledButton(onPressed:()=>Navigator.pop(ctx,true),
-              child:const Text('저장 위치 선택'))]));
-      if(save==true){
-        final ok=await BuildingExcelExporter.saveCopy(output);
-        _message(ok?'건축 Excel 내역서가 저장되었습니다.':'저장이 취소되었으며 생성본은 앱 내부에 있습니다.');
-      }else{_message('건축 Excel 생성본을 앱 내부에 저장했습니다.');}
+      await showGeneratedExcelActions(context, path: output.path,
+        title: '건축 내역서', saveCopy: () => BuildingExcelExporter.saveCopy(output));
     }catch(e){_message('건축 Excel 생성 오류(조사자료 유지): $e');}
     finally{if(mounted)setState(()=>_exporting=false);}
   }
 
   void _openBuildingReport({List<BuildingSurveyItem>? subset}) {
-    final rows = <DisciplineReportRow>[
-      for (final item in (subset ?? _items))
-        DisciplineReportRow(
-          indexLabel: item.surveyNo.isEmpty ? '기존' : item.surveyNo,
-          facility: item.facility,
-          location: item.position,
-          spec: '${item.specification} (${item.method})',
-          condition: item.defect,
-          actionPlan: '${buildingScopes[item.scope] ?? item.scope} · ${buildingOperations[item.operation] ?? item.operation}',
-          memo: item.memo,
-        ),
-    ];
-    Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => DisciplineReportPage(
-          disciplineTitle: '건축분야',
-          projectId: widget.projectId,
-          projectTitle: widget.projectTitle,
-          meta: widget.projectMeta,
-          rows: rows,
-          onExportCustomFile: () => exportDisciplineReport(
-            meta: widget.projectMeta ?? ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
-            discipline:'building', title:'건축분야', rows:[
-              for(final item in (subset ?? _items)) DisciplineReportInput(id:item.id,surveyNo:item.surveyNo,
-                facility:item.facility,location:item.position,spec:'${findBuildingKind(item.kindId)?.name??item.kindId} / ${item.specification} / ${item.method} / ${calculateBuildingQuantity(item).quantity??"미확정"} ${findBuildingKind(item.kindId)?.unit??""}',condition:item.defect,action:'${buildingScopes[item.scope]??item.scope} · ${buildingOperations[item.operation]??item.operation}',memo:item.memo,photos:item.photoPaths),
-            ]),
-        ),
-      ),
-    );
+    final target = subset ?? _items;
+    if (target.isEmpty) {
+      _message('건축 조사를 먼저 등록하세요.');
+      return;
+    }
+    final meta = widget.projectMeta ?? ExcelProjectMeta(
+      projectId: widget.projectId, projectTitle: widget.projectTitle);
+    Navigator.push<void>(context, MaterialPageRoute<void>(
+      builder: (_) => buildingReportPage(meta, target, totalSurveyGroups: _surveyGroups.length),
+    ));
+  }
+
+  Future<void> _openSurveyEditor() async {
+    await Navigator.push<void>(context, MaterialPageRoute<void>(
+      builder: (_) => BuildingSurveyPage(projectId: widget.projectId,
+        projectTitle: widget.projectTitle, projectMeta: widget.projectMeta),
+    ));
+    if (mounted) await _load();
   }
 
   void _openBuildingEstimatePreview() {
@@ -613,7 +641,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => EstimatePreviewPage(
-          disciplineTitle: '건축분야',
+          disciplineTitle: '건축',
           meta: widget.projectMeta ??
               ExcelProjectMeta(
                 projectId: widget.projectId,
@@ -635,13 +663,61 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
     return groups;
   }
 
+  Future<void> _openCostEditor() async {
+    await Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) =>
+      BuildingSurveyPage(projectId:widget.projectId, projectTitle:widget.projectTitle,
+        projectMeta:widget.projectMeta, costsOnly:true)));
+    if (mounted) await _load();
+  }
+
   @override
-  Widget build(BuildContext context)=>Scaffold(
+  Widget build(BuildContext context) {
+    if (widget.costsOnly) {
+      return Scaffold(
+      appBar: AppBar(title:const Text('건축 내역 편집')),
+      body: ListView(padding:const EdgeInsets.all(12), children:[
+        const Text('조사별 수량과 단가 근거를 확인하세요. 미확정 단가는 합산하지 않습니다.'),
+        if (_locked) const Text('원본 보호를 위해 저장이 잠겼습니다.'),
+        if (_loaded && _items.isEmpty) ...[
+          const Text('먼저 건축 조사를 등록하세요.'),
+          OutlinedButton(onPressed:_openSurveyEditor,child:const Text('건축 조사 등록')),
+        ],
+        for (final item in _items) Card(child:Column(children:[
+          ListTile(title:Text('${item.facility} · ${findBuildingKind(item.kindId)?.name ?? '미지원 공종'}'),
+            subtitle:Text('${item.surveyNo.isEmpty ? '번호 미지정' : item.surveyNo} · ${item.specification}')),
+          for (final row in calculateBuildingEstimate(item).rows)
+            ListTile(title:Text('${row.label} · ${row.unit}'),
+              subtitle:Text('${row.quantity ?? '미확정'} · ${row.status}'),
+              trailing:const Icon(Icons.edit_outlined),
+              onTap:_locked ? null : () => _editCost(item,row.stage)),
+          for (final entry in buildingExpenseStages.entries)
+            TextButton(onPressed:_locked ? null : () => _editCost(item,entry.key),
+              child:Text('${entry.value} 추가·수정')),
+        ])),
+        Wrap(spacing:8,children:[
+          OutlinedButton(onPressed:_loaded&&!_locked&&_items.isNotEmpty ? _openBuildingEstimatePreview : null,
+            child:const Text('내역서 미리보기')),
+          FilledButton(onPressed:_loaded&&!_locked&&_items.isNotEmpty&&!_exporting ? _exportExcel : null,
+            child:const Text('Excel 출력')),
+        ]),
+      ]));
+    }
+    if (widget.documentsOnly) {
+      return DisciplineEstimateActionsPage(
+        title: '건축 내역서',
+        description: _locked ? '기존 자료 보호를 위해 저장이 잠겼습니다.' :
+          !_loaded ? '조사자료를 읽는 중입니다.' : '건축 조사 ${_items.length}건 · 검토용 내역',
+        onEdit: _loaded && !_locked ? _openCostEditor : null,
+        onPreview: _loaded && !_locked && _items.isNotEmpty ? _openBuildingEstimatePreview : null,
+        onExport: _loaded && !_locked && _items.isNotEmpty && !_exporting ? _exportExcel : null,
+      );
+    }
+    return Scaffold(
     appBar:AppBar(
-      title:const Text('건축 현장조사 · 복명 · 내역'),
+      title:const Text('건축 현장조사'),
       actions:[
         IconButton(
-          tooltip:'건축 복명서 미리보기',
+          tooltip:'건축 복명서·이메일',
           onPressed:_loaded&&!_locked?_openBuildingReport:null,
           icon:const Icon(Icons.description_outlined),
         ),
@@ -682,7 +758,7 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         subtitle:Text('기존 건축자료를 읽는 데 실패해 자동 덮어쓰기를 막았습니다.'))),
       if(_loaded&&!_locked&&_items.isEmpty)const Card(child:Padding(
         padding:EdgeInsets.all(24),child:Text('등록된 건축 조사자료가 없습니다. 위의 등록 버튼으로 시작하세요.'))),
-      Text('건축분야 조사번호별 목록 (${_surveyGroups.length}건 / 보수공종 ${_items.length}개)',
+      Text('건축 조사번호별 목록 (${_surveyGroups.length}건 / 보수공종 ${_items.length}개)',
         style:Theme.of(context).textTheme.titleMedium),
       const SizedBox(height:6),
       for(final group in _surveyGroups.entries) Card(child:ExpansionTile(
@@ -693,6 +769,9 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         children:[
           Padding(padding:const EdgeInsets.fromLTRB(12,0,12,6),
             child:Wrap(spacing:8,runSpacing:6,children:[
+              if(!_locked && group.value.first.surveyNo.trim().isNotEmpty)
+                FilledButton.tonalIcon(onPressed:()=>_edit(group:group.value.first),
+                  icon:const Icon(Icons.add),label:const Text('보수공종 추가')),
               OutlinedButton.icon(
                 onPressed:()=>Navigator.push<void>(context,MaterialPageRoute<void>(
                   builder:(_)=>SurveyLocationMapPage(
@@ -726,6 +805,10 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
               padding:const EdgeInsets.fromLTRB(16,4,16,4),
               child:Align(alignment:Alignment.centerLeft,
                 child:Text('검토 필요: $issue',style:const TextStyle(color:Colors.deepOrange)))),
+            ExpansionTile(
+              title:const Text('내역 및 단가 검토'),
+              subtitle:Text('검토 ${estimate.unresolved}건 · 필요할 때 펼치기'),
+              children:[
             for(final row in estimate.rows)ListTile(
               title:Text('${row.label} · ${row.quantity?.toStringAsFixed(3)??'미확정'} ${row.unit}'),
               subtitle:Text('${row.status}: ${row.reason}'
@@ -742,6 +825,8 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
                   OutlinedButton(onPressed:_locked?null:()=>_editCost(item,stage),
                     child:Text('${buildingExpenseStages[stage]} ${item.prices.any((x)=>x.stage==stage)?'수정':'추가'}')),
               ])),
+              ],
+            ),
             Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),
               child:Row(children:[
                 OutlinedButton.icon(onPressed:_locked?null:()=>_edit(old:item),
@@ -756,35 +841,19 @@ class _BuildingSurveyPageState extends State<BuildingSurveyPage> {
         ],
       )),
       const SizedBox(height:16),
-      Card(
-        color:const Color(0xFFF6F9FC),
-        child:Padding(
-          padding:const EdgeInsets.all(12),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Text('복명서 및 내역서 만들기',
-              style:Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height:4),
-            const Text('조사한 건축 항목을 바탕으로 복명서를 작성하거나 내역서를 미리보기·Excel 출력합니다.',
-              style:TextStyle(fontSize:12,color:Colors.black54)),
-            const SizedBox(height:10),
-            Wrap(spacing:8,runSpacing:6,children:[
-              if(_loaded&&!_locked)OutlinedButton.icon(
-                onPressed:()=>_openBuildingReport(),
-                icon:const Icon(Icons.description_outlined),
-                label:const Text('건축 복명서·이메일')),
-              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.tonalIcon(
-                onPressed:_openBuildingEstimatePreview,
-                icon:const Icon(Icons.preview_outlined),
-                label:const Text('내역서 미리보기')),
-              if(_loaded&&!_locked&&_items.isNotEmpty)FilledButton.icon(
-                onPressed:_exporting?null:_exportExcel,
-                icon:const Icon(Icons.table_view),
-                label:Text(_exporting?'생성 중…':'건축 Excel 출력')),
-            ]),
-          ]),
-        ),
+      DisciplineDocumentPanel(
+        onReport: () => _openBuildingReport(),
+        onEstimate: () async {
+          await Navigator.push<void>(context, MaterialPageRoute<void>(
+            builder: (_) => BuildingSurveyPage(projectId:widget.projectId,
+              projectTitle:widget.projectTitle, projectMeta:widget.projectMeta, documentsOnly:true)));
+          if (mounted) await _load();
+        },
+        onFiles: () => Navigator.push<void>(context, MaterialPageRoute<void>(
+          builder: (_) => DocumentArchivePage(projectId:widget.projectId, discipline:'건축'))),
       ),
       const SizedBox(height:40),
     ])),
   );
+  }
 }

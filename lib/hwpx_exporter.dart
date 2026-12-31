@@ -1,16 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:xml/xml.dart';
 
 import 'main.dart' show Project, SiteRecord;
 import 'photo_storage.dart';
+import 'document_archive.dart';
+import 'document_file_actions.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class _PhotoPart {
   const _PhotoPart({
@@ -360,28 +361,14 @@ class HwpxExporter {
 
   static Future<GeneratedHwpxFile> createLocal(Project project) async {
     final bytes = await build(project);
-    final cache = await getApplicationDocumentsDirectory();
-    final exportDirectory = Directory(
-      p.join(cache.path, 'generated_hwpx'),
-    );
-    await exportDirectory.create(recursive: true);
-
     final name = fileName(project);
-    final file = File(p.join(exportDirectory.path, name));
-    await file.writeAsBytes(bytes, flush: true);
-
-    if (!await file.exists() || await file.length() != bytes.length) {
-      throw StateError('열기·전송용 HWPX 파일을 저장하지 못했습니다.');
-    }
-
-    return GeneratedHwpxFile(
-      path: file.path,
-      fileName: name,
-      bytes: bytes,
-    );
+    final path = await DocumentArchive.create(bytes:bytes,fileName:name,
+      projectId:project.id,projectTitle:project.title,discipline:'기계');
+    return GeneratedHwpxFile(path:path,fileName:name,bytes:bytes);
   }
 
   static Future<void> saveCopy(GeneratedHwpxFile generated) async {
+    if (kIsWeb) { await DocumentFileActions.save(generated.path, mimeType); return; }
     await FileSaver.instance.saveAs(
       name: p.basenameWithoutExtension(generated.fileName),
       bytes: generated.bytes,
@@ -438,8 +425,7 @@ class HwpxExporter {
   }) async {
     final trimmed = path.trim();
     if (trimmed.isNotEmpty) {
-      final file = File(trimmed);
-      if (await file.exists()) {
+      if (PhotoStorage.exists(trimmed)) {
         try {
           return await PhotoStorage.readNormalized(trimmed, slot: slot);
         } on FormatException catch (error) {

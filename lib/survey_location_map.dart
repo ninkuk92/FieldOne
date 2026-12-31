@@ -1,13 +1,14 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'kakao_map_service.dart';
 import 'kakao_satellite_map_page.dart';
 import 'photo_storage.dart';
+import 'photo_view.dart';
 
 /// Separate location maps for electrical/building surveys. These records use
 /// independent keys; mechanical/other SiteRecord images remain untouched.
@@ -210,6 +211,10 @@ class _SurveyLocationMapPageState extends State<SurveyLocationMapPage> {
   }
 
   Future<void> _createMap() async {
+    if (kIsWeb) {
+      _message('웹에서는 위치도 사진 등록을 사용하세요. 자동 위성도 캡처는 Android 앱에서 지원합니다.');
+      return;
+    }
     final query = _address.text.trim();
     if (query.isEmpty) {
       _message('정확한 지번주소 또는 도로명주소를 먼저 입력해 주세요.');
@@ -350,7 +355,7 @@ class _SurveyLocationMapPageState extends State<SurveyLocationMapPage> {
                       borderRadius: BorderRadius.circular(8)),
                     clipBehavior: Clip.antiAlias,
                     child: PhotoStorage.exists(_map.photoPath)
-                      ? Image.file(File(_map.photoPath), fit: BoxFit.cover)
+                      ? FieldPhotoView(_map.photoPath, fit: BoxFit.cover)
                       : const Center(child: Column(mainAxisSize: MainAxisSize.min,
                           children: [Icon(Icons.map_outlined, size: 42),
                             Text('등록된 위치도가 없습니다.')]))),

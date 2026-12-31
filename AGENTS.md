@@ -6,7 +6,7 @@
 ## BUILD145 CI 규칙
 PR/main push는 정적 검사 및 Flutter 전체 analyze/test. APK는 Actions → FieldOne CI → Run workflow에서 별도 요청. 검증 단계 4는 생략이 아니라 APK 요청 시 필수이며, 정식 배포는 기존 전체 게이트 유지. AI 작업은 PR을 열어 검증한다.
 
-# FieldOne 공통 AI 개발 규칙 (ChatGPT · Gemini)
+# FieldOne 공통 AI 개발 규칙 (ChatGPT · Gemini · Claude · Pickle)
 
 ## 작업 순서
 1. GitHub의 실제 최신 `main`과 대상 PR/브랜치의 커밋 SHA를 확인하고 `HANDOVER.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`를 먼저 읽는다. 이미 시작된 작업은 해당 브랜치를 이어받되 두 AI가 동시에 쓰지 않는다.
@@ -14,6 +14,11 @@ PR/main push는 정적 검사 및 Flutter 전체 analyze/test. APK는 Actions �
 3. 요구 범위만 최소 수정한다. 공종별 저장자료, 조사번호, 사진, 단가 출처, 기존 출력 양식 및 산출식 보존. 버전 변경 시 pubspec 및 표시/Windows 빌드 설정을 동기화한다. 기존 테스트는 삭제하거나 무력화하지 않는다.
 4. 아래 검증 단계의 실제 결과와 로그를 기록한다. 실패하거나 실행할 수 없으면 명시하고 성공으로 기록하지 않는다.
 5. 변경 파일과 이유, 테스트 결과, 남은 이슈를 HANDOVER에 기록하고 CHANGELOG를 갱신한다. PR을 만들어 다른 AI에게 검토 요청한다. 사용자 승인과 CI 성공 전 main 병합 및 정식 배포 금지.
+
+## 공통 교차검토
+- AI_REVIEW.md와 대상 PR 댓글을 공통 기준으로 사용한다. 검토자는 최신 SHA, 파일·함수, 재현, 확인/미확인을 구분한다.
+- 다른 검토자의 제안은 독립 검증 후 반영한다. 동시 코드 수정은 피하고, 각 변경 후 인수인계를 갱신한다.
+- 실제 현장자료·개인정보·인증정보는 공유하지 않는다. 직접 실시간 연결이 없는 검토자는 PR을 읽고 댓글로 회신한다.
 
 ## 5단계 검증
 - 1: `python VALIDATE_SOURCE_6_PASSES.py` 및 `python scripts/check_collaboration.py` 및 `python scripts/check_update.py` (자료/경로/버전/보호 정적 확인).

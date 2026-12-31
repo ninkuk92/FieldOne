@@ -25,6 +25,8 @@ void main() {
     final fields=find.byType(DropdownButtonFormField<String>);
     expect(tester.widget<DropdownButtonFormField<String>>(fields.at(1)).initialValue,'균열');
     expect(tester.widget<DropdownButtonFormField<String>>(fields.at(2)).initialValue,'V컷·실링');
+    await tester.ensureVisible(fields.at(1));
+    await tester.pumpAndSettle();
     await tester.tap(fields.at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('마감 노후').last);
