@@ -33,6 +33,7 @@ jobs:
           python3 scripts/check_collaboration.py
           python3 scripts/check_update.py
           python3 scripts/check_ci.py
+          python3 -m unittest discover -s scripts -p test_publish_release.py
           chmod +x android/gradlew
       - uses: actions/setup-java@v4
         with:

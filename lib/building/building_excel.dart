@@ -1,7 +1,5 @@
-import 'dart:io';
+import '../document_archive.dart';
 import 'dart:typed_data';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import '../main.dart' show ExcelExporter;
 import '../discipline_export_adapter.dart';
 import '../krc_excel_standard.dart';
@@ -19,15 +17,11 @@ class BuildingExcelExporter {
     required String projectTitle,required List<BuildingSurveyItem> surveys,
     ExcelProjectMeta? meta})async{
     final bytes=build(projectId:projectId,projectTitle:projectTitle,surveys:surveys,meta:meta);
-    final dir=Directory(p.join((await getApplicationDocumentsDirectory()).path,
-      'generated_building_xlsx'));
-    await dir.create(recursive:true);
     final safe=projectTitle.replaceAll(RegExp(r'[\\/:*?"<>|]'),'_');
-    final filename='${safe.isEmpty?'현장조사':safe}_건축보수_검토내역서_${DateTime.now().millisecondsSinceEpoch}.xlsx';
-    final file=File(p.join(dir.path,filename));
-    await file.writeAsBytes(bytes,flush:true);
-    if(!await file.exists()||await file.length()!=bytes.length)throw StateError('건축 Excel 파일 쓰기 실패');
-    return PanelExcelOutput(file.path,filename,bytes);
+    final filename='${safe.isEmpty?'현장조사':safe}_건축_내역서.xlsx';
+    final path=await DocumentArchive.create(bytes:bytes,fileName:filename,
+      projectId:projectId,projectTitle:projectTitle,discipline:'건축');
+    return PanelExcelOutput(path,filename,bytes);
   }
   static Future<bool> saveCopy(PanelExcelOutput output)=>PanelExcelExporter.saveCopy(output);
 }

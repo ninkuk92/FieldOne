@@ -1,8 +1,10 @@
-import 'dart:io';
 
 import '../discipline_report_pages.dart';
+import '../discipline_actions.dart';
+import '../document_archive_page.dart';
 import '../krc_excel_standard.dart';
 import '../photo_storage.dart';
+import '../photo_view.dart';
 import '../survey_location_map.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -453,7 +455,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text('전기설비 현장조사'),
+          title: const Text('전기 현장조사'),
           actions: [
             IconButton(
               tooltip: '전기 복명서 미리보기',
@@ -484,7 +486,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                   icon: const Icon(Icons.add), label: const Text('조사 추가')),
               if (_editorOpen) ...<Widget>[
               Text(
-                _editingId == null ? '전기설비 조사 등록' : '기존 전기설비 조사 수정',
+                _editingId == null ? '전기 조사 등록' : '기존 전기 조사 수정',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
@@ -704,8 +706,8 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
                             child: PhotoStorage.exists(_photoPaths[i])
-                                ? Image.file(
-                                    File(_photoPaths[i]),
+                                ? FieldPhotoView(
+                                    _photoPaths[i],
                                     width: 104,
                                     height: 78,
                                     fit: BoxFit.cover,
@@ -756,7 +758,7 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
               if (!_editorOpen) ...<Widget>[
               const SizedBox(height: 20),
               Text(
-                '전기설비 현장조사 (${_surveyGroups.length}건 / 설비 ${_items.length}개)',
+                '전기 현장조사 (${_surveyGroups.length}건 / 설비 ${_items.length}개)',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 6),
@@ -910,52 +912,13 @@ class _ElectricalDraftPageState extends State<ElectricalDraftPage> {
                   ),
                 ),
               const SizedBox(height: 16),
-              Card(
-                color: const Color(0xFFF6F9FC),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        '복명서 및 내역서 만들기',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        '조사한 전기설비를 바탕으로 복명서를 작성하거나 배전반·시공 내역서를 편집·출력합니다.',
-                        style: TextStyle(fontSize: 12, color: Colors.black54),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _loaded && !_locked
-                                ? () => _openElectricalReport()
-                                : null,
-                            icon: const Icon(Icons.description_outlined),
-                            label: const Text('전기 복명서·이메일'),
-                          ),
-                          FilledButton.tonalIcon(
-                            onPressed: _loaded && !_locked ? () => Navigator.push<void>(
-                              context, MaterialPageRoute<void>(
-                                builder: (_) => ElectricalEstimateHubPage(
-                                  projectId: widget.projectId,
-                                  projectTitle: widget.projectTitle,
-                                  projectMeta: widget.projectMeta,
-                                ),
-                              ),
-                            ) : null,
-                            icon: const Icon(Icons.table_view_outlined),
-                            label: const Text('전기 통합 내역서·Excel'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+              DisciplineDocumentPanel(
+                onReport: () => _openElectricalReport(),
+                onEstimate: () => Navigator.push<void>(context, MaterialPageRoute<void>(
+                  builder: (_) => ElectricalEstimateHubPage(projectId:widget.projectId,
+                    projectTitle:widget.projectTitle, projectMeta:widget.projectMeta))),
+                onFiles: () => Navigator.push<void>(context, MaterialPageRoute<void>(
+                  builder: (_) => DocumentArchivePage(projectId:widget.projectId))),
               ),
               ],
               const SizedBox(height: 32),

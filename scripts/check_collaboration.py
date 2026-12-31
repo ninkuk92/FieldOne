@@ -9,7 +9,7 @@ def check(ok, msg):
     print('PASS: '+msg)
 version = re.search(r'^version:\s*(\S+)',read('pubspec.yaml'),re.M).group(1)
 num=version.split('+')[-1]
-check(f'현재 버전: {version}' in read('lib/main.dart'),'app displayed version')
+check(f"appBuildLabel = '{version}'" in read('lib/main.dart') and '현재 버전:' in read('lib/main.dart'),'app displayed version')
 ps=f'BUILD{num}_APK_BUILDER.ps1'
 check(f"$ExpectedAppVersion = '{version}'" in read(ps),'Windows builder version')
 for p in ('00_START_APK_BUILD.cmd','01_FINAL_UPDATE_APK_BUILD.cmd'):

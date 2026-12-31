@@ -821,7 +821,7 @@ class _ElectricalIntegratedExportButtonState extends State<ElectricalIntegratedE
     if(!mounted)return;
     await Navigator.push<void>(context,MaterialPageRoute<void>(
       builder:(_)=>EstimatePreviewPage(
-        disciplineTitle:'전기공사',
+        disciplineTitle:'전기',
         meta:widget.projectMeta??ExcelProjectMeta(projectId:widget.projectId,projectTitle:widget.projectTitle),
         lines:previewLines,
         warnings:linkWarnings.entries.map((e)=>e.key.startsWith('*')?e.value:

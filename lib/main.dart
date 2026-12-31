@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:excel/excel.dart' as xls;
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:open_filex/open_filex.dart';
@@ -22,6 +23,9 @@ import 'catalog_search_dialog.dart';
 import 'discipline_report.dart';
 import 'discipline_actions.dart';
 import 'document_file_actions.dart';
+import 'document_archive.dart';
+import 'document_archive_page.dart';
+import 'photo_view.dart';
 import 'discipline_report_pages.dart';
 import 'electrical/electrical_estimate_hub.dart';
 import 'discipline_export_adapter.dart';
@@ -359,15 +363,12 @@ Project reportProjectForSites(Project source, List<SiteRecord> sites) => Project
 Future<String> exportMechanicalReport(Project source, List<SiteRecord> sites) async {
   final report = reportProjectForSites(source, sites);
   final bytes = await HwpxExporter.build(report);
-  final folder = Directory(path_util.join(
-    (await getApplicationDocumentsDirectory()).path, 'generated_hwpx'));
-  await folder.create(recursive: true);
   final safe = source.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-  final file = File(path_util.join(folder.path,
-    '${safe.isEmpty ? '출장복명서' : safe}_${report.reportTemplateId}_${DateTime.now().microsecondsSinceEpoch}.hwpx'));
-  await file.writeAsBytes(bytes, flush: true);
-  if (await file.length() != bytes.length) throw StateError('HWPX 저장 실패');
-  return file.path;
+  final discipline = sites.every(isOtherMechanicalSite) ? '준설·구조물' : '기계';
+  return DocumentArchive.create(bytes: bytes,
+    fileName: '${safe.isEmpty ? '출장복명서' : safe}_${discipline}_${report.reportTemplateId}_출장복명서.hwpx',
+    projectId: source.id, projectTitle: source.title, discipline: discipline);
+
 }
 
 const int _maxPhotoSheetsPerSite = 30;
@@ -6115,7 +6116,9 @@ class Store {
     final raw = jsonEncode(
       projects.map((project) => project.toJson()).toList(),
     );
-    await prefs.setString(_key, raw);
+    if (!await prefs.setString(_key, raw)) {
+      throw StateError('조사자료 저장에 실패했습니다.');
+    }
   }
 
   static List<Project> _decode(String raw) {
@@ -7478,28 +7481,15 @@ class ExcelExporter {
 
   static Future<GeneratedExcelFile> createLocal(Project project) async {
     final bytes = build(project);
-    final documents = await getApplicationDocumentsDirectory();
-    final directory = Directory(path_util.join(documents.path, 'generated_xlsx'));
-    await directory.create(recursive: true);
     final name = fileName(project);
-    final file = File(path_util.join(directory.path, name));
-    await file.writeAsBytes(bytes, flush: true);
-    if (!await file.exists() || await file.length() != bytes.length) {
-      throw StateError('열기·전송용 내역서 파일을 저장하지 못했습니다.');
-    }
-    final writtenBytes = await file.readAsBytes();
-    LegacyExcelExporter._validateWindowsCompatibleXlsx(writtenBytes);
-    if (!_sameBytes(bytes, writtenBytes)) {
-      throw StateError('저장된 내역서의 바이트가 생성본과 다릅니다. 다시 저장해 주세요.');
-    }
-    return GeneratedExcelFile(
-      path: file.path,
-      fileName: name,
-      bytes: writtenBytes,
-    );
+    final path = await DocumentArchive.create(bytes: bytes, fileName: name,
+      projectId: project.id, projectTitle: project.title,
+      discipline: project is DisciplineExportProject ? project.trade.replaceAll('공사','') : '기계');
+    return GeneratedExcelFile(path: path, fileName: name, bytes: bytes);
   }
 
   static Future<void> saveCopy(GeneratedExcelFile generated) async {
+    if (kIsWeb) { await DocumentFileActions.save(generated.path, DocumentFileActions.excelMime); return; }
     // Android SAF(content://)에서도 내부 파일 경로 복사 결과를 검증할 수 없었던
     // 문제를 피하기 위해 검증 완료된 XLSX 바이트 자체를 저장한다.
     final savedPath = await FileSaver.instance.saveAs(
@@ -9672,6 +9662,8 @@ class _ProjectListPageState extends State<ProjectListPage>
   String _updateStatus = '최신 버전 확인 중';
   int? _notifiedVersion;
   bool _stableUpdateChannel = true;
+  String? _installedVersion;
+  static const appBuildLabel = '0.9.6+149';
 
   @override
   void initState() {
@@ -9796,6 +9788,10 @@ class _ProjectListPageState extends State<ProjectListPage>
 
   Future<void> _checkUpdates({required bool silent}) async {
     if (_checkingUpdates || _installingUpdate || !mounted) return;
+    if (kIsWeb) {
+      setState(() => _updateStatus = '웹은 새로고침 시 최신 화면을 불러옵니다.');
+      return;
+    }
     if (!Platform.isAndroid) {
       setState(() => _updateStatus = 'Android 앱 전용 업데이트');
       return;
@@ -9806,7 +9802,11 @@ class _ProjectListPageState extends State<ProjectListPage>
       final info = await FieldOneUpdateService.appInfo();
       if (!mounted) return;
       final stable = info['packageName'] == 'com.example.field_report_mvp';
-      setState(() => _stableUpdateChannel = stable);
+      setState(() {
+        _stableUpdateChannel = stable;
+        final name=info['versionName']; final code=info['versionCode'];
+        if (name is String && name.isNotEmpty && code is int) _installedVersion='$name+$code';
+      });
       if (!stable) {
         setState(() => _updateStatus = '테스트 버전 · GitHub Actions에서 별도 다운로드');
         return;
@@ -9825,6 +9825,12 @@ class _ProjectListPageState extends State<ProjectListPage>
           action: SnackBarAction(label: '확인', onPressed: _openUpdatePage),
         ));
       }
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _availableUpdate = null;
+        _updateStatus = '배포 정보 검증 실패: ${e.message}';
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -9930,7 +9936,7 @@ class _ProjectListPageState extends State<ProjectListPage>
     padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
     child: Card(child: Column(mainAxisSize: MainAxisSize.min, children: [ListTile(
       leading: Icon(_availableUpdate == null ? Icons.system_update_alt : Icons.new_releases),
-      title: const Text('앱 업데이트 · 현재 버전: 0.9.6+148', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      title: Text('앱 업데이트 · 현재 버전: ${_installedVersion ?? appBuildLabel}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       subtitle: Text(_checkingUpdates ? '최신 버전 확인 중…' : _updateStatus, style: const TextStyle(fontSize: 11)),
       trailing: TextButton(onPressed: _checkingUpdates || _installingUpdate ? null : _openUpdatePage,
         child: Text(_availableUpdate == null ? '확인' : '업데이트')),
@@ -9964,9 +9970,14 @@ class _ProjectListPageState extends State<ProjectListPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('필드원 · 현장조사 및 설계내역'),
+        title: const Text('필드원 · 현장조사 및 설계내역', overflow: TextOverflow.ellipsis),
+        leading: null,
         actions: [
-          IconButton(
+          if (kIsWeb) IconButton(tooltip: '새 출장', icon: const Icon(Icons.add), onPressed: addProject),
+          IconButton(tooltip: '생성 파일', icon: const Icon(Icons.folder_open_outlined),
+            onPressed: () => Navigator.push<void>(context, MaterialPageRoute<void>(
+              builder: (_) => const DocumentArchivePage()))),
+          if (!kIsWeb) IconButton(
             tooltip: '새 버전 확인',
             onPressed: _checkingUpdates ? null : () => _checkUpdates(silent: false),
             icon: _checkingUpdates
@@ -9978,7 +9989,7 @@ class _ProjectListPageState extends State<ProjectListPage>
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: kIsWeb ? null : FloatingActionButton.extended(
         onPressed: addProject,
         icon: const Icon(Icons.add),
         label: const Text('새 출장'),
@@ -9986,7 +9997,15 @@ class _ProjectListPageState extends State<ProjectListPage>
       body: SafeArea(
         top: false,
         child: Column(children: [
-        _buildUpdateEntry(),
+        if (!kIsWeb) _buildUpdateEntry(),
+        if (kIsWeb)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Text(
+              '웹 자료는 이 브라우저에만 저장됩니다. 앱·다른 기기와 자동 동기화되지 않으며, 브라우저 데이터 삭제 시 사라질 수 있습니다.',
+              style: TextStyle(fontSize: 13),
+            ),
+          ),
         Expanded(child: loading
           ? const Center(child: CircularProgressIndicator())
           : loadError != null
@@ -10010,7 +10029,11 @@ class _ProjectListPageState extends State<ProjectListPage>
               ),
             )
           : projects.isEmpty
-          ? const Center(child: Text('새 출장을 만들어 현장조사를 시작하세요.'))
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('새 출장을 만들어 현장조사를 시작하세요.'),
+              if (kIsWeb) FilledButton.icon(onPressed: addProject,
+                icon: const Icon(Icons.add), label: const Text('새 출장')),
+            ]))
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 92),
               itemCount: projects.length,
@@ -10064,7 +10087,7 @@ class _ProjectListPageState extends State<ProjectListPage>
         ),
         Padding(
           padding: const EdgeInsets.only(right: 140),
-          child: _buildWebEntry(context),
+          child: kIsWeb ? const SizedBox.shrink() : _buildWebEntry(context),
         ),
       ]),
       ),
@@ -10451,7 +10474,24 @@ class _ProjectPageState extends State<ProjectPage> {
   Future<void> _openFieldReport(FieldDiscipline discipline) async {
     final p = widget.project;
     if (discipline == FieldDiscipline.mechanical) {
-      _openMechanicalReport(p.sites.where((s) => !isOtherMechanicalSite(s)).toList(), '기계설비');
+      final mechanical=p.sites.where((s) => !isOtherMechanicalSite(s)).toList();
+      final other=p.sites.where(isOtherMechanicalSite).toList();
+      if (mechanical.isNotEmpty && other.isNotEmpty) {
+        final selection = await showDialog<bool>(context: context,
+          builder: (ctx) => SimpleDialog(title: const Text('복명서 분야 선택'),
+            children: [
+              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, false),
+                child: Text('기계 ${mechanical.length}건')),
+              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, true),
+                child: Text('준설·구조물 ${other.length}건')),
+            ]));
+        if (selection == null || !mounted) return;
+        _openMechanicalReport(selection ? other : mechanical,
+          selection ? '준설·구조물' : '기계');
+        return;
+      }
+      _openMechanicalReport(mechanical.isEmpty ? other : mechanical,
+        mechanical.isEmpty && other.isNotEmpty ? '준설·구조물' : '기계');
       return;
     }
     try {
@@ -10482,7 +10522,7 @@ class _ProjectPageState extends State<ProjectPage> {
     }
     final lines = mechanicalPreviewLines(EstimateService.ordered(p));
     Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) =>
-      EstimatePreviewPage(disciplineTitle: '기계공사', meta: _documentMeta(),
+      EstimatePreviewPage(disciplineTitle: '기계', meta: _documentMeta(),
         lines: lines, onExportExcel: exportExcel, warnings: [
           if (needsMechanicalEstimateReview(p)) '조사 변경 후 현재 내역이 최신인지 확인하세요.',
         ])));
@@ -10493,7 +10533,7 @@ class _ProjectPageState extends State<ProjectPage> {
     Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) =>
       switch (discipline) {
         FieldDiscipline.mechanical => DisciplineEstimateActionsPage(
-          title: '기계 내역서', onEdit: _openAutoEstimate,
+          title: FieldDiscipline.mechanical.estimateTitle, onEdit: _openAutoEstimate,
           onPreview: _previewMechanicalEstimate, onExport: exportExcel,
           description: p.sites.any(isOtherMechanicalSite)
             ? '기계·준설 공통 내역입니다. 편집 후 미리보기 또는 Excel 출력을 선택하세요.'
@@ -10812,7 +10852,7 @@ class _ProjectPageState extends State<ProjectPage> {
           Row(children: [
             Expanded(child: Text(
               _activeSiteSection == 'other' ? '준설·구조물 현장조사 (${_surveyGroups.length}건)'
-                : '기계설비 현장조사 (${_surveyGroups.length}건)',
+                : '기계 현장조사 (${_surveyGroups.length}건)',
               style: Theme.of(context).textTheme.titleMedium,
             )),
             OutlinedButton.icon(
@@ -11097,7 +11137,7 @@ class _ProjectPageState extends State<ProjectPage> {
                       children: [
                         FilledButton.tonalIcon(
                           onPressed: () => _openMechanicalReport(group,
-                            _activeSiteSection == 'other' ? '준설·구조물' : '기계설비'),
+                            _activeSiteSection == 'other' ? '준설·구조물' : '기계'),
                           icon: const Icon(Icons.description_outlined),
                           label: const Text('이 조사 복명서 만들기'),
                         ),
@@ -11114,17 +11154,14 @@ class _ProjectPageState extends State<ProjectPage> {
             );
           }),
           const SizedBox(height: 16),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(
-              onPressed: () => _openMechanicalReport(p.sites.where(_belongsToSelectedSection).toList(),
-                _activeSiteSection == 'other' ? '준설·구조물' : '기계설비'),
-              icon: const Icon(Icons.description_outlined),
-              label: const Text('복명서·이메일')),
-            FilledButton.tonalIcon(
-              onPressed: () => _openFieldEstimate(FieldDiscipline.mechanical),
-              icon: const Icon(Icons.table_view_outlined),
-              label: const Text('내역서·Excel')),
-          ]),
+          DisciplineDocumentPanel(
+            onReport: () => _openMechanicalReport(p.sites.where(_belongsToSelectedSection).toList(),
+              _activeSiteSection == 'other' ? '준설·구조물' : '기계'),
+            onEstimate: () => _openFieldEstimate(FieldDiscipline.mechanical),
+            onFiles: () => Navigator.push<void>(context, MaterialPageRoute<void>(
+              builder: (_) => DocumentArchivePage(projectId:p.id,
+                discipline: _activeSiteSection == 'other' ? '준설·구조물' : '기계'))),
+          ),
     ];
   }
 
@@ -11133,7 +11170,7 @@ class _ProjectPageState extends State<ProjectPage> {
     final p = widget.project;
     return Scaffold(
       appBar: AppBar(title: Text(widget.surveyOnly
-        ? (_activeSiteSection == 'other' ? '준설·구조물 현장조사' : '기계설비 현장조사')
+        ? (_activeSiteSection == 'other' ? '준설·구조물 현장조사' : '기계 현장조사')
         : p.title)),
       body: SafeArea(top:false, minimum: const EdgeInsets.only(bottom: 72), child:ListView(
         padding: const EdgeInsets.fromLTRB(12,12,12,32),
@@ -11184,7 +11221,7 @@ class _ProjectPageState extends State<ProjectPage> {
             child: Column(children: [
               ListTile(
                 leading: const Icon(Icons.precision_manufacturing_outlined),
-                title: const Text('기계설비 조사'),
+                title: const Text('기계 조사'),
                 subtitle: const Text('펌프 · 밸브 · 수문 · 제진기 · 권양기'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _openSurveySection('mechanical'),
@@ -11192,7 +11229,7 @@ class _ProjectPageState extends State<ProjectPage> {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.electrical_services_outlined),
-                title: const Text('전기설비 조사'),
+                title: const Text('전기 조사'),
                 subtitle: const Text('수배전반 · MCC · 전동기 · 케이블 · 계측'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push<void>(
@@ -11218,7 +11255,7 @@ class _ProjectPageState extends State<ProjectPage> {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.apartment_outlined),
-                title: const Text('건축분야 조사'),
+                title: const Text('건축 조사'),
                 subtitle: const Text('균열 · 방수 · 도장 · 창호 · 손상 및 보수물량'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push<void>(
@@ -11272,6 +11309,8 @@ class _ProjectPageState extends State<ProjectPage> {
           DisciplineActionsCard(
             onReport: _openFieldReport,
             onEstimate: _openFieldEstimate,
+            onFiles: (discipline) => Navigator.push<void>(context, MaterialPageRoute<void>(
+              builder: (_) => DocumentArchivePage(projectId: p.id, discipline: discipline.label))),
           ),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton.icon(
@@ -13722,27 +13761,82 @@ class _SiteEditPageState extends State<SiteEditPage> {
   void initState() {
     super.initState();
     _ensureFacilitySelection();
-    unawaited(_recoverLostPhoto());
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_recoverLostPhoto()); });
+    }
   }
+
+  static const _recoveredPhotoKey = 'fieldone_recovered_photos_v1';
 
   Future<void> _recoverLostPhoto() async {
     try {
       final response = await PhotoStorage.picker.retrieveLostData();
       if (response.isEmpty) return;
-      final recovered = response.files != null && response.files!.isNotEmpty
-          ? response.files!.first
-          : response.file;
-      if (recovered == null) return;
-      final path = await PhotoStorage.saveXFile(
-        recovered,
-        siteId: widget.site.id,
-        slot: 2,
-      );
-      if (!mounted) return;
-      setState(() => widget.site.photo2Path = path);
-    } catch (_) {
-      // Lost-data recovery is best-effort and must not block page opening.
+      final files = response.files ?? (response.file == null ? <XFile>[] : [response.file!]);
+      if (files.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      final pending = List<String>.of(prefs.getStringList(_recoveredPhotoKey) ?? []);
+      // Persist before asking for attribution. retrieveLostData may clear the
+      // picker result, so cancelling the dialog must not lose the photograph.
+      for (final file in files) {
+        final path = await PhotoStorage.saveXFile(file, siteId: 'recovered', slot: 2);
+        pending.add(path);
+        if (!await prefs.setStringList(_recoveredPhotoKey, pending)) {
+          throw StateError('복구 사진 목록 저장 실패');
+        }
+      }
+      if (mounted) await _showRecoveredPhotos();
+    } catch (e) {
+      if (mounted) _showMessage('사진 복구 확인 필요: $e');
     }
+  }
+
+  Future<void> _showRecoveredPhotos() async {
+    final prefs = await SharedPreferences.getInstance();
+    final pending = List<String>.of(prefs.getStringList(_recoveredPhotoKey) ?? []);
+    if (!mounted) return;
+    if (pending.isEmpty) {
+      _showMessage('보관 중인 복구 사진이 없습니다.');
+      return;
+    }
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: const Text('복구 사진함'),
+        content: SizedBox(width: 400, height: 300, child: ListView(children: [
+          const Text('원래 조사건을 확인한 뒤 추가하세요. 닫아도 사진은 보관됩니다.'),
+          for (final path in pending)
+            Card(child: Column(children: [
+              if (PhotoStorage.exists(path))
+                FieldPhotoView(path, height: 100, fit: BoxFit.contain)
+              else const Text('사진 파일을 찾을 수 없습니다.'),
+              Wrap(children: [
+                TextButton(onPressed: PhotoStorage.exists(path)
+                  ? () => Navigator.pop(ctx, path) : null,
+                  child: const Text('이 조사에 추가')),
+                TextButton(onPressed: () async {
+                  final next = List<String>.of(pending)..remove(path);
+                  if (await prefs.setStringList(_recoveredPhotoKey, next)) {
+                    if (ctx.mounted) refresh(() { pending.remove(path); });
+                  }
+                }, child: const Text('보관함 목록에서 제거')),
+              ]),
+            ])),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기'))],
+      )),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      if (widget.site.photo2Path.isEmpty) {
+        widget.site.photo2Path = selected;
+      } else {
+        widget.site.additionalPhotos.add(AdditionalPhoto(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          path: selected, caption: '복구 사진'));
+      }
+    });
+    // Keep the recovery entry until the user confirms the survey was saved.
   }
 
   @override
@@ -13961,6 +14055,9 @@ class _SiteEditPageState extends State<SiteEditPage> {
           )),
           const SizedBox(height: 12),
           _photoCard(2),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            TextButton.icon(onPressed: _showRecoveredPhotos,
+              icon: const Icon(Icons.restore), label: const Text('복구 사진함')),
           const SizedBox(height: 12),
           Text(
             '추가 사진대지 (${(widget.site.additionalPhotos.length + 1) ~/ 2}장 / 최대 ${_maxPhotoSheetsPerSite - 1}장)',
@@ -14048,8 +14145,8 @@ class _SiteEditPageState extends State<SiteEditPage> {
                     : oldMapPreview
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          File(path),
+                        child: FieldPhotoView(
+                          path,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => const Center(
                             child: Text('위치도를 불러올 수 없습니다.'),
@@ -14207,8 +14304,8 @@ class _SiteEditPageState extends State<SiteEditPage> {
                 child: exists
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          File(path),
+                        child: FieldPhotoView(
+                          path,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => const Center(
                             child: Text('사진을 불러올 수 없습니다.'),
@@ -14307,8 +14404,8 @@ class _SiteEditPageState extends State<SiteEditPage> {
                 child: exists
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          File(photo.path),
+                        child: FieldPhotoView(
+                          photo.path,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => const Center(
                             child: Text('사진을 불러올 수 없습니다.'),

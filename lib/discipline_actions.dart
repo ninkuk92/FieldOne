@@ -9,6 +9,8 @@ extension FieldDisciplineLabel on FieldDiscipline {
     FieldDiscipline.electrical => '전기',
     FieldDiscipline.building => '건축',
   };
+  String get reportTitle => '$label 복명서';
+  String get estimateTitle => '$label 내역서';
   IconData get icon => switch (this) {
     FieldDiscipline.mechanical => Icons.precision_manufacturing_outlined,
     FieldDiscipline.electrical => Icons.electrical_services_outlined,
@@ -21,8 +23,10 @@ class DisciplineActionsCard extends StatelessWidget {
     super.key,
     required this.onReport,
     required this.onEstimate,
+    this.onFiles,
   });
   final ValueChanged<FieldDiscipline> onReport, onEstimate;
+  final ValueChanged<FieldDiscipline>? onFiles;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -61,6 +65,12 @@ class DisciplineActionsCard extends StatelessWidget {
                   icon: const Icon(Icons.table_view_outlined),
                   label: const Text('내역서·Excel'),
                 ),
+                if (onFiles != null)
+                  OutlinedButton.icon(
+                    onPressed: () => onFiles!(discipline),
+                    icon: const Icon(Icons.folder_open_outlined),
+                    label: const Text('생성 파일'),
+                  ),
               ],
             ),
           ],
@@ -117,6 +127,53 @@ class DisciplineEstimateActionsPage extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// The same actions appear in every discipline's survey, including empty ones.
+class DisciplineDocumentPanel extends StatelessWidget {
+  const DisciplineDocumentPanel({
+    super.key,
+    required this.onReport,
+    required this.onEstimate,
+    required this.onFiles,
+  });
+  final VoidCallback onReport, onEstimate, onFiles;
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('복명서 및 내역서', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          const Text('조사자료로 문서를 만들거나 이전에 만든 파일을 엽니다.'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: onReport,
+                icon: const Icon(Icons.description_outlined),
+                label: const Text('복명서·이메일'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: onEstimate,
+                icon: const Icon(Icons.table_view_outlined),
+                label: const Text('내역서·Excel'),
+              ),
+              OutlinedButton.icon(
+                onPressed: onFiles,
+                icon: const Icon(Icons.folder_open_outlined),
+                label: const Text('생성 파일'),
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }

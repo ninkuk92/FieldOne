@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'document_file_actions.dart';
+import 'document_web_dialog.dart';
 import 'krc_excel_standard.dart';
 
 class DisciplineReportRow {
@@ -75,6 +77,10 @@ class _DisciplineReportPageState extends State<DisciplineReportPage> {
       if (!mounted || path == null) return;
       if (!path.toLowerCase().endsWith('.hwpx')) {
         throw StateError('HWPX 원본을 생성하지 못했습니다.');
+      }
+      if (kIsWeb) {
+        await showWebDocumentActions(context, path, DocumentFileActions.hwpxMime);
+        return;
       }
       if (save) {
         final saved = await DocumentFileActions.save(

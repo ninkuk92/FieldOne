@@ -124,7 +124,7 @@ class _ElectricalEstimateHubPageState extends State<ElectricalEstimateHubPage>
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('전기 통합 내역서'),
+      title: const Text('전기 내역서'),
       bottom: TabBar(
         controller: _tabs,
         tabs: const [

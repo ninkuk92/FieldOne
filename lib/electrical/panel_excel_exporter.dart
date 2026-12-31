@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../document_archive.dart';
+import '../document_file_actions.dart';
 import 'dart:typed_data';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import '../main.dart' show ExcelExporter;
 import '../discipline_export_adapter.dart';
 import '../krc_excel_standard.dart';
@@ -24,26 +26,15 @@ class PanelExcelExporter {
   static Future<PanelExcelOutput> createLocal({required String projectTitle,
     required String projectId, required List<ElectricalPanelRecord> panels, ExcelProjectMeta? meta}) async {
     final bytes=build(projectTitle:projectTitle,projectId:projectId,panels:panels,meta:meta);
-    final folder=Directory(p.join((await getApplicationDocumentsDirectory()).path,
-      'generated_electrical_xlsx'));
-    await folder.create(recursive:true);
     final safeName=projectTitle.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'),'_');
-    final now=DateTime.now();
-    final stamp='${now.year}${now.month.toString().padLeft(2,'0')}'
-      '${now.day.toString().padLeft(2,'0')}_'
-      '${now.hour.toString().padLeft(2,'0')}'
-      '${now.minute.toString().padLeft(2,'0')}'
-      '${now.second.toString().padLeft(2,'0')}';
-    final fileName='${safeName.isEmpty?'현장조사':safeName}_전기배전반_검토내역서_$stamp.xlsx';
-    final file=File(p.join(folder.path,fileName));
-    await file.writeAsBytes(bytes,flush:true);
-    if(!await file.exists() || await file.length()!=bytes.length) {
-      throw StateError('전기 Excel 저장에 실패했습니다.');
-    }
-    return PanelExcelOutput(file.path,fileName,bytes);
+    final fileName='${safeName.isEmpty?'현장조사':safeName}_전기배전반_내역서.xlsx';
+    final path=await DocumentArchive.create(bytes:bytes,fileName:fileName,
+      projectId:projectId,projectTitle:projectTitle,discipline:'전기');
+    return PanelExcelOutput(path,fileName,bytes);
   }
 
   static Future<bool> saveCopy(PanelExcelOutput data) async {
+    if (kIsWeb) return DocumentFileActions.save(data.path, DocumentFileActions.excelMime);
     final saved=await FileSaver.instance.saveAs(
       name:p.basenameWithoutExtension(data.fileName),
       bytes:data.bytes,fileExtension:'xlsx',includeExtension:true,

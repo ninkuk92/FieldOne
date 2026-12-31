@@ -58,7 +58,7 @@ DisciplineReportPage electricalReportPage(
 }) => _reportPage(
   meta: meta,
   discipline: 'electrical',
-  title: '전기설비',
+  title: '전기',
   totalSurveyGroups: totalSurveyGroups,
   inputs: [
     for (final item in items)
@@ -84,7 +84,7 @@ DisciplineReportPage buildingReportPage(
 }) => _reportPage(
   meta: meta,
   discipline: 'building',
-  title: '건축분야',
+  title: '건축',
   totalSurveyGroups: totalSurveyGroups,
   inputs: [
     for (final item in items)

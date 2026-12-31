@@ -1,7 +1,5 @@
 // Transient mappings into the mechanical exporters. Never stored in project JSON.
-import 'dart:io';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'document_archive.dart';
 import 'main.dart' show Project, SiteRecord, AdditionalPhoto, EstimateItem;
 import 'krc_excel_standard.dart';
 import 'hwpx_exporter.dart';
@@ -249,20 +247,11 @@ Future<String> exportDisciplineReport({
     totalSurveyGroups: totalSurveyGroups,
   );
   final bytes = await HwpxExporter.build(project);
-  final dir = Directory(
-    p.join((await getApplicationDocumentsDirectory()).path, 'generated_hwpx'),
-  );
-  await dir.create(recursive: true);
   final safe = meta.projectTitle.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-  final file = File(
-    p.join(
-      dir.path,
-      '${safe}_${title}_${DateTime.now().microsecondsSinceEpoch}_출장복명서.hwpx',
-    ),
-  );
-  await file.writeAsBytes(bytes, flush: true);
-  if (await file.length() != bytes.length) throw StateError('HWPX 저장 실패');
-  return file.path;
+  return DocumentArchive.create(bytes: bytes,
+    fileName: '${safe}_${title}_출장복명서.hwpx',
+    projectId: meta.projectId, projectTitle: meta.projectTitle, discipline: title);
+
 }
 
 DisciplineExportProject mapBuildingEstimate(
